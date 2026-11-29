@@ -45,3 +45,17 @@ Verified on an isolated preview only:
 This draft remains unmerged. Complete CI, independent security review, credential-expiry and scheduled-rotation soak, rate-limit/cost verification, browser and content parity, direct IAP private dashboard acceptance, and rollback/cutover approval before retiring any production networking resources.
 
 The alternative private R2 rendering prototype is viable for synthetic content but not full Watchtower parity. If this edge experiment fails subsequent acceptance, revisit publication of only changed content, accounting for R2 write operations and existing account-wide storage.
+
+## Follow-up security review and release gates
+
+The prior CI run reported a fixable high-severity Zstandard runtime vulnerability (CVE-2026-124851). The Dockerfile now requires the Debian fixed package or newer; the scan remains enforcing. A standalone remediation is tracked in #295 so routine security patching does not depend on this experimental edge.
+
+The edge now performs a cheap unsigned-claims prefilter before entering the shared identity object, while retaining the full signature check inside that object. Cached and stored identities must match the configured origin audience and immutable subject. Authenticated origin fetches explicitly bypass Cloudflare caching. JavaScript regression tests run in CI and CodeQL includes JavaScript/TypeScript. The hardened implementation must be accepted live again; the earlier 20-route test was on the preceding implementation.
+
+Remaining review conditions:
+
+- Cloudflare SQLite Durable Object point-in-time recovery can retain historical state for 30 days. Short-lived bearer credentials may remain in that history after alarm deletion, although expired credentials must not authorize requests. Review namespace access and restore/revocation behavior. Remove obsolete external invoker grants.
+- Per-IP Worker rate limits are approximate and location-specific. They do not bound aggregate spend or protect the shared refresh object against distributed abuse. Measure request/compute/storage costs and traffic distribution, define acceptable global origin capacity and cost ceilings, and validate overload behavior before any cutover.
+- The private dashboard already uses service-level IAP; confirm inherited IAP/Cloud Run IAM permissions, then separately test a parallel default service URL while the existing load-balancer URL remains intact. A signed-in authorized user must verify rendering and key links; an unauthenticated request and forged identity headers must not yield private content. Do not proxy private content through the public Worker. Prefer a fixed redirect to the verified IAP-protected service if retaining the old bookmark, rather than forwarding private sessions through Cloudflare.
+- Do not treat local automated tests or CodeQL as independent human security approval. Complete the full required CI matrix and independent review, and follow the repository versioned-release policy.
+- Preserve existing production networking until the security patch is deployed and both replacement routes, monitoring, rollback, and observed reliability/cost acceptance pass.
