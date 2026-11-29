@@ -6,6 +6,9 @@ const RECORD = "origin-identity";
 const REFRESH = "/__edge/refresh";
 const MAX_TOKEN = 8192;
 const TOKEN_MARGIN = 120;
+// Match the security policy currently enforced at the Google load balancer.
+const EDGE_SECURITY = {"Strict-Transport-Security":"max-age=31536000; includeSubDomains",
+  "Permissions-Policy":"geolocation=(), camera=(), microphone=()"};
 const PATHS = new Map([
   ["/", []], ["/healthz", []], ["/api/state", []], ["/api/summary", []],
   ["/counties", []], ["/county", ["slug"]], ["/source", ["id"]],
@@ -25,7 +28,7 @@ const RESPONSE_HEADERS = [
 function output(status, body = null, more = {}) {
   return new Response(body, {status, headers:{"Cache-Control":"no-store",
     "Content-Type":"text/plain; charset=utf-8","X-Content-Type-Options":"nosniff",
-    "X-Robots-Tag":"noindex, nofollow",...more}});
+    "X-Robots-Tag":"noindex, nofollow",...EDGE_SECURITY,...more}});
 }
 function origin(env) {
   const u=new URL(env.ORIGIN);
@@ -44,7 +47,8 @@ export function publicTarget(url, env) {
     if(!params?.includes(key)||seen.has(key)||value.length>256||/[\u0000-\u001f\u007f]/.test(value))return null;
     seen.add(key);
   }
-  return origin(env)+u.pathname+u.search;
+  // Cloud Run reserves /healthz at run.app; use the application alias.
+  return origin(env)+(u.pathname==="/healthz"?"/api/health":u.pathname)+u.search;
 }
 function bytes(s) {
   if(!/^[A-Za-z0-9_-]+$/.test(s)||s.length%4===1)throw Error("bad_base64");
@@ -169,6 +173,7 @@ export default {async fetch(request,env){
     const outgoing=new Headers();
     for(const name of RESPONSE_HEADERS){const value=upstream.headers.get(name);if(value!==null)outgoing.set(name,value);}
     outgoing.set("X-Content-Type-Options","nosniff");
+    for(const [name,value] of Object.entries(EDGE_SECURITY))outgoing.set(name,value);
     // Keep dynamic responses fresh; only the application's immutable brand assets may cache.
     if(!u.pathname.startsWith("/assets/")||!upstream.ok)outgoing.set("Cache-Control","no-store");
     outgoing.set("X-Robots-Tag","noindex, nofollow"); // canary only; review before production
