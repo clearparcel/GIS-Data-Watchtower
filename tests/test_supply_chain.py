@@ -42,6 +42,12 @@ class SupplyChainTests(unittest.TestCase):
         self.assertIn("apt-get -o Acquire::Retries=0 update", dockerfile)
         self.assertRegex(dockerfile, r"install -y --no-install-recommends[^\n]*\bzlib1g\b")
 
+    def test_container_requires_patched_zstd_runtime(self):
+        dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+        self.assertRegex(dockerfile, r"install -y --no-install-recommends[^\n]*\blibzstd1\b")
+        self.assertIn("dpkg --compare-versions", dockerfile)
+        self.assertIn("ge 1.5.7+dfsg-1+deb13u1", dockerfile)
+
     def test_build_inputs_exclude_private_configuration_and_attachments(self):
         # Audit WT31-10: a local docker build copies only the public example.
         dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
