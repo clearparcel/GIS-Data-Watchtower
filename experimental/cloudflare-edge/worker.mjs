@@ -55,7 +55,7 @@ function bytes(s) {
   return Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")), c=>c.charCodeAt(0));
 }
 function decode(s){return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes(s)));}
-export async function verifyGoogleToken(token,env,{now=Math.floor(Date.now()/1000),fetcher=fetch}={}){
+function parseIdentityCandidate(token,env,now){
   if(typeof token!=="string"||token.length>MAX_TOKEN)throw Error("invalid_token");
   const segments=token.split(".");
   if(segments.length!==3)throw Error("invalid_token");
@@ -72,6 +72,10 @@ export async function verifyGoogleToken(token,env,{now=Math.floor(Date.now()/100
       claims.exp-claims.iat>3700||claims.exp<=claims.iat||
       (claims.nbf!==undefined&&(!Number.isInteger(claims.nbf)||claims.nbf>now+60)))
     throw Error("invalid_time");
+  return {segments,header,claims};
+}
+export async function verifyGoogleToken(token,env,{now=Math.floor(Date.now()/1000),fetcher=fetch}={}){
+  const {segments,header,claims}=parseIdentityCandidate(token,env,now);
   // No token or attacker-controlled URL is sent to the certificate service.
   let response;
   // Workers does not implement redirect:"error"; manual + exact status check
@@ -87,7 +91,12 @@ export async function verifyGoogleToken(token,env,{now=Math.floor(Date.now()/100
   try{key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);}catch{throw Error("key_import_failed");}
   try{verified=await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,bytes(segments[2]),new TextEncoder().encode(segments[0]+"."+segments[1]));}catch{throw Error("verify_failed");}
   if(!verified)throw Error("invalid_signature");
-  return {token,iat:claims.iat,exp:claims.exp};
+  return {token,iat:claims.iat,exp:claims.exp,aud:claims.aud,sub:claims.sub};
+}
+function currentRecord(record,env,now){
+  return !!record&&typeof record.token==="string"&&record.token.length<=MAX_TOKEN&&
+    record.aud===env.ORIGIN&&record.sub===env.INVOKER_SUB&&Number.isInteger(record.exp)&&
+    record.exp>now+TOKEN_MARGIN;
 }
 // Durable Object has no public route. Only the outer Worker can call its stub.
 export class OriginIdentity {
@@ -105,8 +114,10 @@ export class OriginIdentity {
       }
       const result=await this.state.storage.transaction(async tx=>{
         const prev=await tx.get(RECORD);
-        if(prev&&prev.iat>value.iat)return false;
-        if(prev&&prev.iat===value.iat)return prev.token===value.token;
+        if(prev&&prev.aud===value.aud&&prev.sub===value.sub){
+          if(prev.iat>value.iat)return false;
+          if(prev.iat===value.iat)return prev.token===value.token;
+        }
         await tx.put(RECORD,value);
         await tx.setAlarm(value.exp*1000);
         return true;
@@ -115,7 +126,7 @@ export class OriginIdentity {
     }
     if(path==="/get"&&request.method==="GET"){
       const record=await this.state.storage.get(RECORD);
-      if(!record||record.exp<=Math.floor(Date.now()/1000)+TOKEN_MARGIN)return output(503,"Origin identity unavailable");
+      if(!currentRecord(record,this.env,Math.floor(Date.now()/1000)))return output(503,"Origin identity unavailable");
       return new Response(JSON.stringify(record),{headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
     }
     return output(404,"Not found");
@@ -136,7 +147,7 @@ async function currentToken(stub,env){
   const r=await stub.fetch("https://relay.internal/get");
   if(!r.ok)throw Error("identity_unavailable");
   const record=await r.json();
-  if(typeof record.token!=="string"||record.token.length>MAX_TOKEN||!Number.isInteger(record.exp)||record.exp<=now+TOKEN_MARGIN)throw Error("identity_unavailable");
+  if(!currentRecord(record,env,now))throw Error("identity_unavailable");
   memo={token:record.token,exp:record.exp,until:now+15,origin:env.ORIGIN,sub:env.INVOKER_SUB};
   return record.token;
 }
@@ -150,6 +161,10 @@ export default {async fetch(request,env){
       const auth=request.headers.get("Authorization");
       if(!auth||auth.length>MAX_TOKEN+7||!/^Bearer [A-Za-z0-9_.-]+$/.test(auth)){console.warn("watchtower_canary_auth","header_missing_or_invalid");return output(401,"Invalid origin identity");}
       if(!(await env.REFRESH_LIMIT.limit({key:ip})).success)return output(429,"Too many requests",{"Retry-After":"60"});
+      // Reject obviously invalid claims before contacting the shared identity object.
+      // The Durable Object still verifies the signature; this is only a cheap prefilter.
+      try{parseIdentityCandidate(auth.slice(7),env,Math.floor(Date.now()/1000));}
+      catch{return output(401,"Invalid origin identity");}
       const stub=env.IDENTITY.get(env.IDENTITY.idFromName("origin"));
       const r=await stub.fetch("https://relay.internal/rotate",{method:"POST",headers:{"Authorization":auth}});
       // Never forward a response body from the identity object to the Internet.
@@ -167,7 +182,7 @@ export default {async fetch(request,env){
       const value=request.headers.get(name);
       if(value&&value.length<=1024)headers.set(name,value);
     }
-    const upstream=await fetch(target,{method:m,headers,redirect:"manual",signal:AbortSignal.timeout(25000)});
+    const upstream=await fetch(target,{method:m,headers,redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(25000)});
     if(upstream.status===401||upstream.status===403){memo=null;await upstream.body?.cancel();return output(503,"Origin unavailable");}
     if(upstream.status>=300&&upstream.status<400&&upstream.status!==304){await upstream.body?.cancel();return output(502,"Unexpected origin response");}
     const outgoing=new Headers();
