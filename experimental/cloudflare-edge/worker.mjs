@@ -42,13 +42,21 @@ export function publicTarget(url, env) {
   if (u.pathname.length>180 || u.search.length>2048) return null;
   const params=PATHS.get(u.pathname);
   if (!params && !/^\/assets\/[a-z0-9-]+-[0-9a-f]{12}\.(?:png|webp)$/.test(u.pathname)) return null;
-  const seen=new Set();
+  const seen=new Set(),forward=new URLSearchParams();
+  // Standard tracking labels are never sent to the origin. Keep all other
+  // query validation strict; in particular, no arbitrary parameters or URLs.
+  const tracking=new Set(["utm_source","utm_medium","utm_campaign","utm_term","utm_content","utm_id"]);
+  let stripped=false;
   for(const [key,value] of u.searchParams){
-    if(!params?.includes(key)||seen.has(key)||value.length>256||/[\u0000-\u001f\u007f]/.test(value))return null;
+    if(seen.has(key)||value.length>256||/[\u0000-\u001f\u007f]/.test(value))return null;
     seen.add(key);
+    if(tracking.has(key)){stripped=true;continue;}
+    if(!params?.includes(key))return null;
+    forward.append(key,value);
   }
+  const query=stripped?(forward.size?"?"+forward.toString():""):u.search;
   // Cloud Run reserves /healthz at run.app; use the application alias.
-  return origin(env)+(u.pathname==="/healthz"?"/api/health":u.pathname)+u.search;
+  return origin(env)+(u.pathname==="/healthz"?"/api/health":u.pathname)+query;
 }
 function bytes(s) {
   if(!/^[A-Za-z0-9_-]+$/.test(s)||s.length%4===1)throw Error("bad_base64");
