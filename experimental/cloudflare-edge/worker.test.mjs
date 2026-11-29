@@ -21,10 +21,10 @@ const fetcher=async (url,options)=>{
 };
 test("public route allowlist preserves real county and export query parameters",()=>{
  for(const path of ["/","/healthz","/api/state","/api/summary","/county?slug=cass","/source?id=mn-parcels","/api/county-profile?slug=cass&revision=abc123","/mngac?standard=parcel&view=county&county=cass","/snapshot.xlsx","/county-profile.pdf?slug=cass","/assets/watchtower-logo-123456abcdef.webp"])
- assert.equal(publicTarget("https://edge.example.invalid"+path,env),env.ORIGIN+path);
+ assert.equal(publicTarget("https://edge.example.invalid"+path,env),env.ORIGIN+(path==="/healthz"?"/api/health":path));
 });
 test("private paths, credential paths, repeated parameters and unexpected queries are rejected",()=>{
- for(const path of ["/private","/refresh","/__edge/refresh","/get","/api/admin","/county?slug=a&slug=b","/county?url=https://example.invalid","/assets/not-approved.js","/api/state?secret=x"])
+ for(const path of ["/private","/refresh","/__edge/refresh","/get","/api/admin","/api/health","/county?slug=a&slug=b","/county?url=https://example.invalid","/assets/not-approved.js","/api/state?secret=x"])
  assert.equal(publicTarget("https://edge.example.invalid"+path,env),null);
 });
 test("configured origin cannot contain userinfo or redirect target",()=>{
@@ -81,6 +81,8 @@ test("public request cannot return internal identity or caller authorization",as
  assert.equal(r.status,200);assert.equal(await r.text(),"public CSV");
  assert.equal(r.headers.get("Set-Cookie"),null);assert.equal(r.headers.get("Authorization"),null);
  assert.equal(r.headers.get("Content-Security-Policy"),"default-src 'none'");
+ assert.equal(r.headers.get("Strict-Transport-Security"),"max-age=31536000; includeSubDomains");
+ assert.equal(r.headers.get("Permissions-Policy"),"geolocation=(), camera=(), microphone=()");
  }finally{globalThis.fetch=old;}
 });
 
