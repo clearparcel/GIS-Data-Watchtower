@@ -27,8 +27,21 @@ Before exposing real public traffic:
 5. Separately test authenticated private dashboard rendering via direct IAP, exact authorization and links. Preserve the county administration/scanner boundary. Do not enable direct private access unless IAP and access policies have been independently verified.
 6. Require a reversible migration plan, an accepted DNS cutover, and observation on both paths before removing any load balancer, Cloud Armor, IP or certificate. Preserve production publisher, provider polling, watchdog and scheduler settings.
 
-## Acceptance status
+## Acceptance status — isolated preview
 
-Synthetic signature and route tests pass. A live isolated Worker and Cloud Run canary were configured; direct anonymous origin access was rejected. Scheduler-to-Worker identity delivery returned HTTP 401; the public gateway correctly failed closed (503). Runtime verification needs further diagnosis. This is NOT permission to weaken token validation, broaden IAM, enable public access to the origin or move production DNS. The isolated Scheduler test job was deleted and the temporary Worker endpoint disabled after testing. Existing production remains unchanged.
+The original live refresh returned HTTP 401 because Workers does not implement the Fetch API redirect mode "error". Manual redirects plus an exact 200 check preserve fail-closed key retrieval. Google signing-key response structure is also checked. No IAM permissions were expanded.
 
-The alternative private R2 rendering prototype is viable for synthetic content but not full Watchtower parity. If this edge experiment fails, revisit publication of only changed content (not full repeated renders), accounting for R2 write operations and existing account-wide storage.
+Cloud Run reserves some paths ending in z on its default hostname. The application now has an equivalent /api/health endpoint sharing the legacy /healthz handler. The Worker maps the public /healthz path to that alias and restores the existing load balancer's HSTS and Permissions-Policy headers.
+
+Verified on an isolated preview only:
+
+- Two Google Scheduler identity refreshes returned HTTP 204. The anonymous public edge could serve the protected public origin, while direct anonymous origin access returned 403.
+- Twenty sampled routes matched the existing public deployment in HTTP status and response byte count, including county pages, GAC variants, state/summary, JSON, CSV, Excel, PDF, unknown county, obsolete revision and health. This is not byte-for-byte, browser-interaction or exhaustive route parity.
+- Health returned 200 with a fresh publication and available county directory. The new alias has regression coverage for healthy and invalid snapshots.
+- Missing refresh credentials returned 401; public POST returned 405. Security headers were observed on the preview.
+- Thirteen Node tests and nine focused Python snapshot-validation tests passed. An additional local Python regression suite could not complete because an optional Google Cloud dependency was not installed; the full GitHub CI matrix is a separate release gate.
+- The temporary refresh job was deleted, the public canary endpoint disabled, and temporary diagnostic logging disabled. Existing production and its schedules were verified unchanged. The preview image and isolated test resources are retained.
+
+This draft remains unmerged. Complete CI, independent security review, credential-expiry and scheduled-rotation soak, rate-limit/cost verification, browser and content parity, direct IAP private dashboard acceptance, and rollback/cutover approval before retiring any production networking resources.
+
+The alternative private R2 rendering prototype is viable for synthetic content but not full Watchtower parity. If this edge experiment fails subsequent acceptance, revisit publication of only changed content, accounting for R2 write operations and existing account-wide storage.
