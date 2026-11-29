@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {webcrypto} from "node:crypto";
-import worker, {publicTarget,verifyGoogleToken,OriginIdentity,nextAdmission,originWeight,originLimits} from "./worker.mjs";
+import worker, {publicTarget,verifyGoogleToken,OriginIdentity,nextAdmission,originWeight,originLimits,identityMaxAge} from "./worker.mjs";
 const admit=()=>new Request("https://relay.internal/admit",{method:"POST",headers:{"X-Origin-Weight":"1"}});
 function memoryStorage(initial=[]){
  const stored=new Map(initial);let queue=Promise.resolve(),alarm=null;
@@ -75,7 +75,7 @@ test("public request cannot return internal identity or caller authorization",as
  const old=globalThis.fetch;
  const stub={fetch:async (url,opts)=>{
  assert.equal(url,"https://relay.internal/admit");assert.equal(opts.method,"POST");assert.equal(opts.headers["X-Origin-Weight"],"2");
- return Response.json({token:"fixture-origin-identity",aud:env.ORIGIN,sub:env.INVOKER_SUB,exp:Math.floor(Date.now()/1000)+1800});
+ return Response.json({token:"fixture-origin-identity",aud:env.ORIGIN,sub:env.INVOKER_SUB,iat:Math.floor(Date.now()/1000)-5,exp:Math.floor(Date.now()/1000)+1800});
  }};
  const e={...env,IDENTITY:{idFromName:()=>1,get:()=>stub},PUBLIC_LIMIT:{limit:async()=>({success:true})}};
  try{
@@ -131,7 +131,7 @@ test("rotation rejects an older or competing same-time signed identity and alarm
    assert.equal((await rotate(older)).status,409);
    assert.equal((await rotate(conflicting)).status,409);
    assert.equal(stored.get("origin-identity").token,newer);
-   assert.equal(alarm,(current-5+3600)*1000);
+   assert.equal(alarm,(current-5+3600-120)*1000);
    const latest=await make(current-1);
    assert.equal((await rotate(latest)).status,204);
    assert.equal(stored.get("origin-identity").token,latest);
@@ -146,7 +146,7 @@ test("rotation rejects an older or competing same-time signed identity and alarm
 
 
 test("stored identity cannot be reused after the configured audience or subject changes",async()=>{
- const record={token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,exp:Math.floor(Date.now()/1000)+1800};
+ const record={token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,iat:Math.floor(Date.now()/1000)-5,exp:Math.floor(Date.now()/1000)+1800};
  for(const e of [{...env,ORIGIN:"https://other-origin.run.app"},{...env,INVOKER_SUB:"99999999999999999999"}]){
   const relay=new OriginIdentity({storage:{get:async()=>record,transaction:async fn=>fn({get:async()=>record})}},e);
   assert.equal((await relay.fetch(admit())).status,503);
@@ -191,7 +191,7 @@ test("weighted UTC windows reject excess, retain day totals and roll over",()=>{
 
 test("shared admission admits at most the persisted minute budget and survives object recreation",async()=>{
  const t=Math.floor(Date.now()/1000), minute=Math.floor(t/60),day=Math.floor(t/86400);
- const record={token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,exp:t+1800};
+ const record={token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,iat:t-5,exp:t+1800};
  const f=memoryStorage([["origin-identity",record],["origin-admission-v1",{minute,day,minuteUnits:592,dayUnits:592}]]);
  const r=new OriginIdentity({storage:f.storage},env);
  const results=await Promise.all(Array.from({length:16},()=>r.fetch(admit())));
@@ -210,7 +210,7 @@ test("every public origin call requires admission; rejection or storage failure 
   calls++;assert.equal(url,"https://relay.internal/admit");
   if(mode===429)return new Response(null,{status:429,headers:{"Retry-After":"42"}});
   if(mode===503)throw Error("fixture storage error");
-  return Response.json({token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,exp:Math.floor(Date.now()/1000)+1800});
+  return Response.json({token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,iat:Math.floor(Date.now()/1000)-5,exp:Math.floor(Date.now()/1000)+1800});
  }};
  const e={...env,IDENTITY:{idFromName:()=>1,get:()=>stub},PUBLIC_LIMIT:{limit:async()=>({success:true})}};
  const request=()=>new Request("https://edge.example.invalid/",{headers:{"CF-Connecting-IP":"192.0.2.1"}});
@@ -267,4 +267,32 @@ test("canary ceilings can only be reduced and malformed limits fail closed",()=>
  assert.deepEqual(originLimits(env),{minute:600,day:40000});
  assert.deepEqual(originLimits({...env,ORIGIN_MINUTE_UNITS:"12",ORIGIN_DAY_UNITS:"400"}),{minute:12,day:400});
  for(const values of [{ORIGIN_MINUTE_UNITS:"601"},{ORIGIN_DAY_UNITS:"40001"},{ORIGIN_MINUTE_UNITS:"0"},{ORIGIN_MINUTE_UNITS:"12.5"},{ORIGIN_MINUTE_UNITS:"20",ORIGIN_DAY_UNITS:"10"}])assert.throws(()=>originLimits({...env,...values}),/invalid_budget_config/);
+});
+
+
+test("shortened identity age is bounded and cannot extend Google expiry",async()=>{
+ const e={...env,ORIGIN_IDENTITY_MAX_AGE_SECONDS:"90"};
+ assert.equal(identityMaxAge(env),3600);assert.equal(identityMaxAge(e),90);
+ for(const raw of ["0","29","3601","1e3","30.5"," 90"])assert.throws(()=>identityMaxAge({...env,ORIGIN_IDENTITY_MAX_AGE_SECONDS:raw}),/invalid_identity_age/);
+ await assert.rejects(verifyGoogleToken(await jwt({iat:now-90,exp:now+3500}),e,{now,fetcher}),/invalid_time/);
+ const t=await jwt({iat:now-89,exp:now+3500});assert.equal((await verifyGoogleToken(t,e,{now,fetcher})).token,t);
+ const current=Math.floor(Date.now()/1000);
+ const f=memoryStorage([["origin-identity",{token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,iat:current-90,exp:current+3500}]]);
+ const relay=new OriginIdentity({storage:f.storage},e);
+ assert.equal((await relay.fetch(admit())).status,503);await relay.alarm();assert.equal(f.stored.has("origin-identity"),false);
+});
+
+test("shortened credential expiry never spends admission and fresh signed rotation restores service",async()=>{
+ const old=globalThis.fetch,t=Math.floor(Date.now()/1000);
+ const e={...env,ORIGIN_IDENTITY_MAX_AGE_SECONDS:"90"};
+ const f=memoryStorage([["origin-identity",{token:"stale",aud:env.ORIGIN,sub:env.INVOKER_SUB,iat:t-100,exp:t+3400}]]);
+ const relay=new OriginIdentity({storage:f.storage},e);
+ const rotate=async iat=>relay.fetch(new Request("https://relay.internal/rotate",{method:"POST",headers:{Authorization:"Bearer "+await jwt({iat,exp:iat+3600})}}));
+ try{
+  globalThis.fetch=fetcher;
+  assert.equal((await relay.fetch(admit())).status,503);assert.equal(f.stored.has("origin-admission-v1"),false);
+  assert.equal((await rotate(t-100)).status,401);
+  assert.equal((await rotate(t-5)).status,204);assert.equal(f.alarm(),(t+85)*1000);
+  assert.equal((await relay.fetch(admit())).status,200);await relay.alarm();assert.equal(f.stored.has("origin-identity"),true);
+ }finally{globalThis.fetch=old;}
 });
