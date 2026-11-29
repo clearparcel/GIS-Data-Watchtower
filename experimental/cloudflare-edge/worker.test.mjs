@@ -99,3 +99,40 @@ test("malformed JWKS documents fail closed",async()=>{
  const t=await jwt();
  for(const data of [null,{}, {keys:"not-array"}]) await assert.rejects(verifyGoogleToken(t,env,{now,fetcher:async()=>Response.json(data)}),/key_response_invalid/);
 });
+
+test("rotation rejects an older or competing same-time signed identity and alarm expires stored identity",async()=>{
+ const oldFetch=globalThis.fetch;
+ const stored=new Map();
+ let alarm=null;
+ const storage={
+   get:async k=>stored.get(k),
+   put:async(k,v)=>stored.set(k,v),
+   delete:async k=>stored.delete(k),
+   setAlarm:async t=>{alarm=t;},
+   transaction:async fn=>fn(storage)
+ };
+ const current=Math.floor(Date.now()/1000);
+ const make=async iat=>jwt({iat,exp:iat+3600});
+ const newer=await make(current-5),older=await make(current-25);
+ const conflicting=await jwt({iat:current-5,exp:current-5+3500});
+ const relay=new OriginIdentity({storage},env);
+ const rotate=t=>relay.fetch(new Request("https://relay.internal/rotate",{method:"POST",headers:{Authorization:"Bearer "+t}}));
+ try{
+   globalThis.fetch=fetcher;
+   assert.equal((await rotate(newer)).status,204);
+   assert.equal((await rotate(newer)).status,204);
+   assert.equal((await rotate(older)).status,409);
+   assert.equal((await rotate(conflicting)).status,409);
+   assert.equal(stored.get("origin-identity").token,newer);
+   assert.equal(alarm,(current-5+3600)*1000);
+   const latest=await make(current-1);
+   assert.equal((await rotate(latest)).status,204);
+   assert.equal(stored.get("origin-identity").token,latest);
+   await relay.alarm();
+   assert.equal(stored.has("origin-identity"),true);
+   stored.get("origin-identity").exp=current-1;
+   await relay.alarm();
+   assert.equal(stored.has("origin-identity"),false);
+   assert.equal((await relay.fetch(new Request("https://relay.internal/get"))).status,503);
+ }finally{globalThis.fetch=oldFetch;}
+});
