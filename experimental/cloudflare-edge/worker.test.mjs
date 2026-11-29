@@ -296,3 +296,40 @@ test("shortened credential expiry never spends admission and fresh signed rotati
   assert.equal((await relay.fetch(admit())).status,200);await relay.alarm();assert.equal(f.stored.has("origin-identity"),true);
  }finally{globalThis.fetch=old;}
 });
+
+
+test("expired newer credential leaves a watermark that blocks a still-valid older token",async()=>{
+ const old=globalThis.fetch,t=Math.floor(Date.now()/1000);
+ const f=memoryStorage();const relay=new OriginIdentity({storage:f.storage},env);
+ const newer=await jwt({iat:t-5,exp:t+160}),older=await jwt({iat:t-30,exp:t+3500});
+ const rotate=token=>relay.fetch(new Request("https://relay.internal/rotate",{method:"POST",headers:{Authorization:"Bearer "+token}}));
+ try{
+  globalThis.fetch=fetcher;
+  assert.equal((await rotate(newer)).status,204);
+  f.stored.get("origin-identity").exp=t-1;await relay.alarm();
+  assert.equal(f.stored.has("origin-identity"),false);
+  const watermark=f.stored.get("origin-rotation-watermark-v1");assert.equal(watermark.iat,t-5);assert.match(watermark.fingerprint,/^[0-9a-f]{64}$/);assert.equal("token" in watermark,false);
+  assert.equal((await rotate(older)).status,409);assert.equal((await rotate(newer)).status,409);
+  assert.equal(f.stored.has("origin-identity"),false);
+  assert.equal((await rotate(await jwt({iat:t-1,exp:t+3500}))).status,204);
+  assert.equal((await relay.fetch(admit())).status,200);
+ }finally{globalThis.fetch=old;}
+});
+
+test("identical verified token retries have a separate allowance and cannot starve new rotation",async()=>{
+ const old=globalThis.fetch,t=Math.floor(Date.now()/1000);
+ const f=memoryStorage();const relay=new OriginIdentity({storage:f.storage},env);
+ const token=await jwt({iat:t-5,exp:t+3500});
+ const rotate=token=>relay.fetch(new Request("https://relay.internal/rotate",{method:"POST",headers:{Authorization:"Bearer "+token}}));
+ try{
+  globalThis.fetch=fetcher;
+  assert.equal((await rotate(token)).status,204);
+  const firstAlarm=f.alarm();
+  for(let i=0;i<12;i++)assert.equal((await rotate(token)).status,204);
+  assert.equal((await rotate(token)).status,429);
+  assert.equal(f.stored.get("refresh-admission-v1").dayUnits,1);
+  assert.equal(f.stored.get("refresh-replay-v1").dayUnits,12);assert.equal(f.alarm(),firstAlarm);
+  assert.equal((await rotate(await jwt({iat:t-1,exp:t+3500}))).status,204);
+  assert.equal(f.stored.get("refresh-admission-v1").dayUnits,2);
+ }finally{globalThis.fetch=old;}
+});
