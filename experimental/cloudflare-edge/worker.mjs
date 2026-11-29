@@ -58,15 +58,15 @@ export async function verifyGoogleToken(token,env,{now=Math.floor(Date.now()/100
   const header=decode(segments[0]),claims=decode(segments[1]);
   if(header.alg!=="RS256"||typeof header.kid!=="string"||!header.kid||header.kid.length>128||
       header.crit!==undefined)throw Error("invalid_header");
-  if(!["https://accounts.google.com","accounts.google.com"].includes(claims.iss)||
-      claims.aud!==origin(env)||typeof env.INVOKER_SUB!=="string"||
-      !/^[0-9]{10,32}$/.test(env.INVOKER_SUB)||claims.sub!==env.INVOKER_SUB||
-      (claims.email!==undefined&&(claims.email!==env.INVOKER_EMAIL||claims.email_verified!==true))||
-      !Number.isInteger(claims.iat)||!Number.isInteger(claims.exp)||
+  if(!["https://accounts.google.com","accounts.google.com"].includes(claims.iss))throw Error("issuer_mismatch");
+  if(claims.aud!==origin(env))throw Error("audience_mismatch");
+  if(typeof env.INVOKER_SUB!=="string"||!/^[0-9]{10,32}$/.test(env.INVOKER_SUB)||claims.sub!==env.INVOKER_SUB)throw Error("subject_mismatch");
+  if(claims.email!==undefined&&(claims.email!==env.INVOKER_EMAIL||claims.email_verified!==true))throw Error("email_mismatch");
+  if(!Number.isInteger(claims.iat)||!Number.isInteger(claims.exp)||
       claims.iat>now+60||claims.iat<now-600||claims.exp<=now+TOKEN_MARGIN||
       claims.exp-claims.iat>3700||claims.exp<=claims.iat||
       (claims.nbf!==undefined&&(!Number.isInteger(claims.nbf)||claims.nbf>now+60)))
-    throw Error("invalid_claims");
+    throw Error("invalid_time");
   // No token or attacker-controlled URL is sent to the certificate service.
   const response=await fetcher(JWKS,{redirect:"error",signal:AbortSignal.timeout(5000)});
   if(!response.ok)throw Error("key_service_unavailable");
@@ -87,7 +87,12 @@ export class OriginIdentity {
     if(path==="/rotate"&&request.method==="POST"){
       let value;
       try{value=await verifyGoogleToken(request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9_.-]+)$/)?.[1],this.env);}
-      catch{return output(401,"Invalid origin identity");}
+      catch(error){
+        const safe=new Set(["invalid_token","bad_base64","invalid_header","invalid_origin","issuer_mismatch","audience_mismatch","subject_mismatch","email_mismatch","invalid_time","key_service_unavailable","unknown_key","invalid_signature"]);
+        // Only a fixed diagnostic label; no credential, request header, claim, or error detail.
+        console.warn("watchtower_canary_auth",safe.has(error?.message)?error.message:"internal_validation_error");
+        return output(401,"Invalid origin identity");
+      }
       const result=await this.state.storage.transaction(async tx=>{
         const prev=await tx.get(RECORD);
         if(prev&&prev.iat>value.iat)return false;
@@ -133,7 +138,7 @@ export default {async fetch(request,env){
     if(u.pathname===REFRESH){
       if(m!=="POST"||u.search)return output(404,"Not found");
       const auth=request.headers.get("Authorization");
-      if(!auth||auth.length>MAX_TOKEN+7||!/^Bearer [A-Za-z0-9_.-]+$/.test(auth))return output(401,"Invalid origin identity");
+      if(!auth||auth.length>MAX_TOKEN+7||!/^Bearer [A-Za-z0-9_.-]+$/.test(auth)){console.warn("watchtower_canary_auth","header_missing_or_invalid");return output(401,"Invalid origin identity");}
       if(!(await env.REFRESH_LIMIT.limit({key:ip})).success)return output(429,"Too many requests",{"Retry-After":"60"});
       const stub=env.IDENTITY.get(env.IDENTITY.idFromName("origin"));
       const r=await stub.fetch("https://relay.internal/rotate",{method:"POST",headers:{"Authorization":auth}});
