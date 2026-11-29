@@ -48,6 +48,14 @@ class SupplyChainTests(unittest.TestCase):
         self.assertIn("dpkg --compare-versions", dockerfile)
         self.assertIn("ge 1.5.7+dfsg-1+deb13u1", dockerfile)
 
+    def test_county_scanner_requires_patched_xml_library_and_nonroot_runtime(self):
+        dockerfile = (ROOT / "Dockerfile.county-scanner").read_text(encoding="utf-8")
+        self.assertRegex(dockerfile, r"^FROM clamav/clamav:[^\n]+@sha256:[0-9a-f]{64}")
+        self.assertIn("RUN apk add --no-cache --upgrade 'libxml2>=2.13.9-r5'", dockerfile)
+        self.assertEqual([line for line in dockerfile.splitlines() if line.startswith("USER ")],
+                         ["USER root", "USER clamav"])
+        self.assertTrue(dockerfile.rstrip().endswith('ENTRYPOINT ["/init-unprivileged"]'))
+
     def test_build_inputs_exclude_private_configuration_and_attachments(self):
         # Audit WT31-10: a local docker build copies only the public example.
         dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
