@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {webcrypto} from "node:crypto";
-import worker, {publicTarget,verifyGoogleToken,OriginIdentity,nextAdmission,originWeight} from "./worker.mjs";
+import worker, {publicTarget,verifyGoogleToken,OriginIdentity,nextAdmission,originWeight,originLimits} from "./worker.mjs";
 const admit=()=>new Request("https://relay.internal/admit",{method:"POST",headers:{"X-Origin-Weight":"1"}});
 function memoryStorage(initial=[]){
  const stored=new Map(initial);let queue=Promise.resolve(),alarm=null;
@@ -260,4 +260,11 @@ test("signing key cache is bounded and does not refresh per unknown key",async()
  assert.equal(calls,1);
  await verifyGoogleToken(fresh,env,{now:now+301,fetcher:keys,useCache:true});
  assert.equal(calls,2);
+});
+
+
+test("canary ceilings can only be reduced and malformed limits fail closed",()=>{
+ assert.deepEqual(originLimits(env),{minute:600,day:40000});
+ assert.deepEqual(originLimits({...env,ORIGIN_MINUTE_UNITS:"12",ORIGIN_DAY_UNITS:"400"}),{minute:12,day:400});
+ for(const values of [{ORIGIN_MINUTE_UNITS:"601"},{ORIGIN_DAY_UNITS:"40001"},{ORIGIN_MINUTE_UNITS:"0"},{ORIGIN_MINUTE_UNITS:"12.5"},{ORIGIN_MINUTE_UNITS:"20",ORIGIN_DAY_UNITS:"10"}])assert.throws(()=>originLimits({...env,...values}),/invalid_budget_config/);
 });
