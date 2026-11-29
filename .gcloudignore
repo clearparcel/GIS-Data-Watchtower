@@ -1,4 +1,4 @@
-# Upload only application build inputs; operational registries stay private.
+# Upload only application/scanner build inputs; operational registries stay private.
 **
 !Dockerfile
 !.dockerignore
@@ -13,3 +13,7 @@ clearparcel/**/*.pyc
 clearparcel/datawatch/build_info.json
 !config/
 !config/example_sources.json
+!Dockerfile.county-scanner
+!deploy/
+!deploy/county-scanner/
+!deploy/county-scanner/clamd.conf
