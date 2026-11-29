@@ -106,7 +106,7 @@ class PublicCacheValidationTests(unittest.TestCase):
             item.stop()
         self._tmp.cleanup()
 
-    def healthz(self):
+    def healthz(self, path="/healthz"):
         captured = {}
 
         class Server:
@@ -123,13 +123,21 @@ class PublicCacheValidationTests(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()):
             public_dashboard.serve_public()
         handler = object.__new__(captured["handler"])
-        handler.headers, handler.wfile, handler.command, handler.path = {}, io.BytesIO(), "GET", "/healthz"
+        handler.headers, handler.wfile, handler.command, handler.path = {}, io.BytesIO(), "GET", path
         sent = []
         handler.send_response = lambda status: sent.append(status)
         handler.send_header = lambda name, value: None
         handler.end_headers = lambda: None
         handler.do_GET()
         return sent[0], json.loads(handler.wfile.getvalue())
+
+    def test_nonreserved_health_alias_matches_legacy_health(self):
+        status, payload = self.healthz("/api/health")
+        self.assertEqual((status, payload["status"]), (200, "ok"))
+        self.storage.document = {"public_published_at": _now()}
+        status, payload = self.healthz("/api/health")
+        self.assertEqual(status, 503)
+        self.assertNotEqual(payload["status"], "ok")
 
     def test_invalid_snapshot_keeps_last_good_state_and_fails_health(self):
         status, payload = self.healthz()
