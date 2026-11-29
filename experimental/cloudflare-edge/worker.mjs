@@ -14,6 +14,22 @@ const ROTATION = "refresh-admission-v1";
 const ORIGIN_BUDGET = Object.freeze({minute:600,day:40000});
 const REFRESH_BUDGET = Object.freeze({minute:6,day:288});
 const WEIGHTS = new Set([1,2,4,8]);
+// A deployment may select lower limits for a bounded canary test; it cannot
+// exceed the reviewed ceiling. Malformed settings fail closed.
+export function originLimits(env){
+  const read=(name,maximum)=>{
+    const raw=env[name];
+    if(raw===undefined)return maximum;
+    if(typeof raw!=="string"||!(/^[1-9][0-9]{0,5}$/).test(raw))throw Error("invalid_budget_config");
+    const n=Number(raw);
+    if(n>maximum)throw Error("invalid_budget_config");
+    return n;
+  };
+  const minute=read("ORIGIN_MINUTE_UNITS",ORIGIN_BUDGET.minute);
+  const day=read("ORIGIN_DAY_UNITS",ORIGIN_BUDGET.day);
+  if(day<minute)throw Error("invalid_budget_config");
+  return {minute,day};
+}
 export function originWeight(path){
   if(path.endsWith(".pdf")||path.endsWith(".xlsx"))return 8;
   if(path==="/snapshot.json"||path==="/api/state"||path==="/county-snapshot.json")return 4;
@@ -199,7 +215,7 @@ export class OriginIdentity {
       const result=await this.state.storage.transaction(async tx=>{
         const now=Math.floor(Date.now()/1000),record=await tx.get(RECORD);
         if(!currentRecord(record,this.env,now))return {missing:true};
-        const decision=await reserve(tx,ADMISSION,weight,ORIGIN_BUDGET,now);
+        const decision=await reserve(tx,ADMISSION,weight,originLimits(this.env),now);
         return decision.allowed?{record}:decision;
       });
       if(result.missing)return output(503,"Origin identity unavailable");
