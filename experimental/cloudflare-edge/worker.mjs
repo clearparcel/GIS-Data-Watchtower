@@ -6,6 +6,44 @@ const RECORD = "origin-identity";
 const REFRESH = "/__edge/refresh";
 const MAX_TOKEN = 8192;
 const TOKEN_MARGIN = 120;
+// Experimental ceilings; tune against measured demand before production cutover.
+const ADMISSION = "origin-admission-v1";
+const ROTATION = "refresh-admission-v1";
+const ORIGIN_BUDGET = Object.freeze({minute:600,day:40000});
+const REFRESH_BUDGET = Object.freeze({minute:6,day:288});
+const WEIGHTS = new Set([1,2,4,8]);
+export function originWeight(path){
+  if(path.endsWith(".pdf")||path.endsWith(".xlsx"))return 8;
+  if(path==="/snapshot.json"||path==="/api/state"||path==="/county-snapshot.json")return 4;
+  if(path.endsWith(".csv"))return 2;
+  return 1;
+}
+// Fixed UTC windows; a burst may cross a window boundary. Keep one bounded
+// durable record per budget instead of writing a row per visitor or window.
+export function nextAdmission(previous,weight,limits,now){
+  if(!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(weight)||weight<1||
+    !Number.isSafeInteger(limits.minute)||!Number.isSafeInteger(limits.day)||
+    limits.minute<1||limits.day<limits.minute)throw Error("invalid_budget");
+  const minute=Math.floor(now/60),day=Math.floor(now/86400);
+  if(previous!==undefined&&previous!==null){
+    if(!["minute","day","minuteUnits","dayUnits"].every(k=>Number.isSafeInteger(previous[k])&&previous[k]>=0)||
+      previous.minute>minute||previous.day>day||Math.floor(previous.minute/1440)!==previous.day||
+      previous.minuteUnits>previous.dayUnits)throw Error("invalid_budget_state");
+  }
+  const minuteUnits=previous?.minute===minute?previous.minuteUnits:0;
+  const dayUnits=previous?.day===day?previous.dayUnits:0;
+  if(dayUnits+weight>limits.day)return {allowed:false,retry:Math.max(1,(day+1)*86400-now)};
+  if(minuteUnits+weight>limits.minute)return {allowed:false,retry:Math.max(1,(minute+1)*60-now)};
+  return {allowed:true,next:{minute,day,minuteUnits:minuteUnits+weight,dayUnits:dayUnits+weight}};
+}
+async function reserve(tx,key,weight,limits,now){
+  const decision=nextAdmission(await tx.get(key),weight,limits,now);
+  if(decision.allowed)await tx.put(key,decision.next);
+  return decision;
+}
+function throttled(decision){
+  return output(429,"Too many requests",{"Retry-After":String(decision.retry)});
+}
 // Match the security policy currently enforced at the Google load balancer.
 const EDGE_SECURITY = {"Strict-Transport-Security":"max-age=31536000; includeSubDomains",
   "Permissions-Policy":"geolocation=(), camera=(), microphone=()"};
@@ -28,7 +66,7 @@ const RESPONSE_HEADERS = [
 function output(status, body = null, more = {}) {
   return new Response(body, {status, headers:{"Cache-Control":"no-store",
     "Content-Type":"text/plain; charset=utf-8","X-Content-Type-Options":"nosniff",
-    "X-Robots-Tag":"noindex, nofollow",...EDGE_SECURITY,...more}});
+    "X-Robots-Tag":"noindex, nofollow","X-Frame-Options":"DENY","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'",...EDGE_SECURITY,...more}});
 }
 function origin(env) {
   const u=new URL(env.ORIGIN);
@@ -108,18 +146,28 @@ function currentRecord(record,env,now){
 }
 // Durable Object has no public route. Only the outer Worker can call its stub.
 export class OriginIdentity {
-  constructor(state,env){this.state=state;this.env=env;}
+  constructor(state,env){this.state=state;this.env=env;this.verifying=0;}
   async fetch(request){
     const path=new URL(request.url).pathname;
     if(path==="/rotate"&&request.method==="POST"){
+      const candidate=request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9_.-]+)$/)?.[1];
+      try{parseIdentityCandidate(candidate,this.env,Math.floor(Date.now()/1000));}
+      catch{return output(401,"Invalid origin identity");}
+      // Bound shared verification work even if claims look plausible.
+      if(this.verifying>=2)return output(429,"Too many refresh attempts",{"Retry-After":"10"});
+      this.verifying++;
       let value;
-      try{value=await verifyGoogleToken(request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9_.-]+)$/)?.[1],this.env);}
+      try{
+        const decision=await this.state.storage.transaction(tx=>reserve(tx,ROTATION,1,REFRESH_BUDGET,Math.floor(Date.now()/1000)));
+        if(!decision.allowed)return throttled(decision);
+        value=await verifyGoogleToken(candidate,this.env);
+      }
       catch(error){
         const safe=new Set(["invalid_token","bad_base64","invalid_header","invalid_origin","issuer_mismatch","audience_mismatch","subject_mismatch","email_mismatch","invalid_time","key_service_unavailable","unknown_key","invalid_signature","decode_failed","key_fetch_failed","key_response_invalid","key_import_failed","verify_failed"]);
         // Only a fixed diagnostic label; no credential, request header, claim, or error detail.
         console.warn("watchtower_canary_auth",safe.has(error?.message)?error.message:"internal_validation_error");
         return output(401,"Invalid origin identity");
-      }
+      }finally{this.verifying--;}
       const result=await this.state.storage.transaction(async tx=>{
         const prev=await tx.get(RECORD);
         if(prev&&prev.aud===value.aud&&prev.sub===value.sub){
@@ -132,10 +180,18 @@ export class OriginIdentity {
       });
       return output(result?204:409,result?null:"Superseded origin identity");
     }
-    if(path==="/get"&&request.method==="GET"){
-      const record=await this.state.storage.get(RECORD);
-      if(!currentRecord(record,this.env,Math.floor(Date.now()/1000)))return output(503,"Origin identity unavailable");
-      return new Response(JSON.stringify(record),{headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
+    if(path==="/admit"&&request.method==="POST"){
+      const weight=Number(request.headers.get("X-Origin-Weight"));
+      if(!WEIGHTS.has(weight))return output(400,"Invalid admission weight");
+      const result=await this.state.storage.transaction(async tx=>{
+        const now=Math.floor(Date.now()/1000),record=await tx.get(RECORD);
+        if(!currentRecord(record,this.env,now))return {missing:true};
+        const decision=await reserve(tx,ADMISSION,weight,ORIGIN_BUDGET,now);
+        return decision.allowed?{record}:decision;
+      });
+      if(result.missing)return output(503,"Origin identity unavailable");
+      if(!result.record)return throttled(result);
+      return new Response(JSON.stringify(result.record),{headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
     }
     return output(404,"Not found");
   }
@@ -148,16 +204,17 @@ export class OriginIdentity {
     });
   }
 }
-let memo=null;
-async function currentToken(stub,env){
-  const now=Math.floor(Date.now()/1000);
-  if(memo&&memo.origin===env.ORIGIN&&memo.sub===env.INVOKER_SUB&&memo.until>now&&memo.exp>now+TOKEN_MARGIN)return memo.token;
-  const r=await stub.fetch("https://relay.internal/get");
+async function admittedToken(stub,env,weight){
+  const r=await stub.fetch("https://relay.internal/admit",{method:"POST",headers:{"X-Origin-Weight":String(weight)}});
+  if(r.status===429){
+    const retry=Number(r.headers.get("Retry-After"));
+    if(!Number.isInteger(retry)||retry<1||retry>86400)throw Error("invalid_retry");
+    return {retry};
+  }
   if(!r.ok)throw Error("identity_unavailable");
   const record=await r.json();
-  if(!currentRecord(record,env,now))throw Error("identity_unavailable");
-  memo={token:record.token,exp:record.exp,until:now+15,origin:env.ORIGIN,sub:env.INVOKER_SUB};
-  return record.token;
+  if(!currentRecord(record,env,Math.floor(Date.now()/1000)))throw Error("identity_unavailable");
+  return {token:record.token};
 }
 export default {async fetch(request,env){
   const u=new URL(request.url),m=request.method;
@@ -173,17 +230,29 @@ export default {async fetch(request,env){
       // The Durable Object still verifies the signature; this is only a cheap prefilter.
       try{parseIdentityCandidate(auth.slice(7),env,Math.floor(Date.now()/1000));}
       catch{return output(401,"Invalid origin identity");}
+      // Verify before spending shared-object capacity. The object also checks
+      // the signature and maintains a separate persistent refresh budget.
+      try{await verifyGoogleToken(auth.slice(7),env);}catch{return output(401,"Invalid origin identity");}
       const stub=env.IDENTITY.get(env.IDENTITY.idFromName("origin"));
       const r=await stub.fetch("https://relay.internal/rotate",{method:"POST",headers:{"Authorization":auth}});
       // Never forward a response body from the identity object to the Internet.
-      return output(r.status===204?204:r.status===409?409:401,null);
+      if(r.status===429){
+        const retry=Number(r.headers.get("Retry-After"));
+        if(!Number.isInteger(retry)||retry<1||retry>86400)throw Error("invalid_retry");
+        return throttled({retry});
+      }
+      return output(r.status===204?204:r.status===409?409:r.status===503?503:401,null);
     }
     if(m!=="GET"&&m!=="HEAD")return output(405,"Method not allowed",{Allow:"GET, HEAD"});
     const target=publicTarget(request.url,env);
     if(!target)return output(404,"Not found");
     if(!(await env.PUBLIC_LIMIT.limit({key:ip})).success)return output(429,"Too many requests",{"Retry-After":"60"});
     const stub=env.IDENTITY.get(env.IDENTITY.idFromName("origin"));
-    const token=await currentToken(stub,env);
+    // Every origin fetch, including HEAD and assets, consumes admission.
+    // There is no per-isolate token memo that can bypass the shared budget.
+    const admitted=await admittedToken(stub,env,originWeight(u.pathname));
+    if(admitted.retry)return throttled(admitted);
+    const token=admitted.token;
     // Forward neither caller identity, cookies, forwarding headers, nor request body.
     const headers=new Headers({"Authorization":"Bearer "+token,"Accept-Encoding":"identity"});
     for(const name of ["Accept","If-None-Match","If-Modified-Since"]){
@@ -191,7 +260,7 @@ export default {async fetch(request,env){
       if(value&&value.length<=1024)headers.set(name,value);
     }
     const upstream=await fetch(target,{method:m,headers,redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(25000)});
-    if(upstream.status===401||upstream.status===403){memo=null;await upstream.body?.cancel();return output(503,"Origin unavailable");}
+    if(upstream.status===401||upstream.status===403){await upstream.body?.cancel();return output(503,"Origin unavailable");}
     if(upstream.status>=300&&upstream.status<400&&upstream.status!==304){await upstream.body?.cancel();return output(502,"Unexpected origin response");}
     const outgoing=new Headers();
     for(const name of RESPONSE_HEADERS){const value=upstream.headers.get(name);if(value!==null)outgoing.set(name,value);}
