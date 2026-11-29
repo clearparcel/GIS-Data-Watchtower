@@ -1,0 +1,84 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {webcrypto} from "node:crypto";
+import worker, {publicTarget,verifyGoogleToken,OriginIdentity} from "./worker.mjs";
+if(!globalThis.crypto)globalThis.crypto=webcrypto;
+const env={ORIGIN:"https://example-origin.run.app",INVOKER_SUB:"12345678901234567890",INVOKER_EMAIL:"test@example.invalid"};
+const now=1800000000;
+const {privateKey,publicKey}=await crypto.subtle.generateKey({name:"RSASSA-PKCS1-v1_5",modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:"SHA-256"},true,["sign","verify"]);
+const jwk={...await crypto.subtle.exportKey("jwk",publicKey),kid:"fixture",alg:"RS256",use:"sig"};
+const claims={iss:"https://accounts.google.com",aud:env.ORIGIN,sub:env.INVOKER_SUB,email:env.INVOKER_EMAIL,email_verified:true,iat:now-10,exp:now+3500};
+const b64=x=>Buffer.from(x).toString("base64url");
+async function jwt(overrides={},head={}){
+ const unsigned=b64(JSON.stringify({alg:"RS256",kid:"fixture",...head}))+"."+b64(JSON.stringify({...claims,...overrides}));
+ const sig=await crypto.subtle.sign("RSASSA-PKCS1-v1_5",privateKey,new TextEncoder().encode(unsigned));
+ return unsigned+"."+b64(sig);
+}
+const fetcher=async url=>{
+ assert.equal(url,"https://www.googleapis.com/oauth2/v3/certs");
+ return Response.json({keys:[jwk]});
+};
+test("public route allowlist preserves real county and export query parameters",()=>{
+ for(const path of ["/","/healthz","/api/state","/api/summary","/county?slug=cass","/source?id=mn-parcels","/api/county-profile?slug=cass&revision=abc123","/mngac?standard=parcel&view=county&county=cass","/snapshot.xlsx","/county-profile.pdf?slug=cass","/assets/watchtower-logo-123456abcdef.webp"])
+ assert.equal(publicTarget("https://edge.example.invalid"+path,env),env.ORIGIN+path);
+});
+test("private paths, credential paths, repeated parameters and unexpected queries are rejected",()=>{
+ for(const path of ["/private","/refresh","/__edge/refresh","/get","/api/admin","/county?slug=a&slug=b","/county?url=https://example.invalid","/assets/not-approved.js","/api/state?secret=x"])
+ assert.equal(publicTarget("https://edge.example.invalid"+path,env),null);
+});
+test("configured origin cannot contain userinfo or redirect target",()=>{
+ for(const ORIGIN of ["https://example-origin.run.app@evil.invalid","http://example-origin.run.app","https://example-origin.run.app/path","https://evil.invalid"])
+ assert.throws(()=>publicTarget("https://edge.example.invalid/",{...env,ORIGIN}));
+});
+test("Google signed identity verifies exact audience, subject and lifetime",async()=>{
+ const t=await jwt();const r=await verifyGoogleToken(t,env,{now,fetcher});
+ assert.equal(r.token,t);assert.equal(r.exp,claims.exp);
+});
+test("wrong issuer, audience, subject, email, expiry and future issuance rejected",async()=>{
+ for(const c of [{iss:"https://evil.invalid"},{aud:"https://other.run.app"},{sub:"99999999999"},{email:"wrong@example.invalid"},{email_verified:false},{exp:now+60},{iat:now+600},{iat:now-900},{exp:now+99999}]){
+   await assert.rejects(verifyGoogleToken(await jwt(c),env,{now,fetcher}));
+ }
+});
+test("algorithm confusion, unknown key and tampered signature rejected",async()=>{
+ await assert.rejects(verifyGoogleToken(await jwt({},{alg:"none"}),env,{now,fetcher}));
+ await assert.rejects(verifyGoogleToken(await jwt({},{kid:"unknown"}),env,{now,fetcher}));
+ const t=await jwt();const p=t.split(".");p[2]=b64(new Uint8Array(256));
+ await assert.rejects(verifyGoogleToken(p.join("."),env,{now,fetcher}));
+});
+test("certificate service failure does not authorize",async()=>{
+ await assert.rejects(verifyGoogleToken(await jwt(),env,{now,fetcher:async()=>new Response(null,{status:503})}));
+});
+test("Durable Object missing or nearly expired identity fails closed",async()=>{
+ let record=null;
+ const relay=new OriginIdentity({storage:{get:async()=>record}},env);
+ assert.equal((await relay.fetch(new Request("https://relay.internal/get"))).status,503);
+ record={token:"test-token",exp:Math.floor(Date.now()/1000)+30};
+ assert.equal((await relay.fetch(new Request("https://relay.internal/get"))).status,503);
+});
+test("outer Worker rejects mutation, unknown routes, missing refresh identity and rate limit before origin",async()=>{
+ const e={...env,PUBLIC_LIMIT:{limit:async()=>({success:false})},REFRESH_LIMIT:{limit:async()=>({success:false})}};
+ const get=(path,method="GET",headers={})=>worker.fetch(new Request("https://edge.example.invalid"+path,{method,headers:{"CF-Connecting-IP":"192.0.2.1",...headers}}),e);
+ assert.equal((await get("/","POST")).status,405);
+ assert.equal((await get("/get")).status,404);
+ assert.equal((await get("/__edge/refresh","POST")).status,401);
+ assert.equal((await get("/")).status,429);
+});
+test("public request cannot return internal identity or caller authorization",async()=>{
+ const old=globalThis.fetch;
+ const stub={fetch:async url=>{
+ assert.equal(url,"https://relay.internal/get");
+ return Response.json({token:"fixture-origin-identity",exp:Math.floor(Date.now()/1000)+1800});
+ }};
+ const e={...env,IDENTITY:{idFromName:()=>1,get:()=>stub},PUBLIC_LIMIT:{limit:async()=>({success:true})}};
+ try{
+ globalThis.fetch=async (url,opts)=>{
+  assert.equal(url,env.ORIGIN+"/snapshot.csv");assert.equal(opts.headers.get("Authorization"),"Bearer fixture-origin-identity");
+  assert.equal(opts.headers.get("Cookie"),null);assert.equal(opts.redirect,"manual");
+  return new Response("public CSV",{status:200,headers:{"Content-Type":"text/csv","Content-Disposition":"attachment; filename=fixture.csv","Set-Cookie":"private=1","Authorization":"never-forward","Content-Security-Policy":"default-src 'none'"}});
+ };
+ const r=await worker.fetch(new Request("https://edge.example.invalid/snapshot.csv",{headers:{"CF-Connecting-IP":"192.0.2.1","Authorization":"Bearer caller","Cookie":"secret=1"}}),e);
+ assert.equal(r.status,200);assert.equal(await r.text(),"public CSV");
+ assert.equal(r.headers.get("Set-Cookie"),null);assert.equal(r.headers.get("Authorization"),null);
+ assert.equal(r.headers.get("Content-Security-Policy"),"default-src 'none'");
+ }finally{globalThis.fetch=old;}
+});
