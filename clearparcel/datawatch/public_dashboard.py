@@ -745,7 +745,9 @@ def serve_public(host: str = "0.0.0.0", port: int = 8080, *, county_directory_ro
             # Brand images are packaged with the app, so they never wait on storage.
             if dispatch_brand_asset(self, parsed.path):
                 return
-            if parsed.path == "/healthz":
+            # Cloud Run reserves certain run.app paths ending in z. Preserve the
+            # legacy external endpoint and provide an equivalent non-reserved path.
+            if parsed.path in {"/healthz", "/api/health"}:
                 try:
                     cache.refresh()
                     state = strict_json.loads(cache.public_path.read_text(encoding="utf-8"))
