@@ -1,5 +1,9 @@
 # Project status
 
+## v0.6.3 security release candidate — not deployed
+
+The standalone container remediation in [PR #295](https://github.com/clearparcel/GIS-Data-Watchtower/pull/295) is merged and its merged-source CI passed. The next release refreshes the Zstandard and XML runtime libraries. Versioned release CI, image validation and staging acceptance remain required. Production remains v0.6.2; Cloudflare migration PR #294 is not part of this release. See [release candidate notes](docs/release-v0.6.3.md).
+
 ## v0.6.2 deployed November 19, 2026
 
 The dashboards, county editor, cloud worker, public publisher and weekly digest
