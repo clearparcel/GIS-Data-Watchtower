@@ -14,8 +14,9 @@ async function jwt(overrides={},head={}){
  const sig=await crypto.subtle.sign("RSASSA-PKCS1-v1_5",privateKey,new TextEncoder().encode(unsigned));
  return unsigned+"."+b64(sig);
 }
-const fetcher=async url=>{
+const fetcher=async (url,options)=>{
  assert.equal(url,"https://www.googleapis.com/oauth2/v3/certs");
+ assert.equal(options.redirect,"manual");
  return Response.json({keys:[jwk]});
 };
 test("public route allowlist preserves real county and export query parameters",()=>{
@@ -81,4 +82,18 @@ test("public request cannot return internal identity or caller authorization",as
  assert.equal(r.headers.get("Set-Cookie"),null);assert.equal(r.headers.get("Authorization"),null);
  assert.equal(r.headers.get("Content-Security-Policy"),"default-src 'none'");
  }finally{globalThis.fetch=old;}
+});
+
+test("JWKS rejects redirects even if they have a valid key body",async()=>{
+ const t=await jwt();
+ for(const status of [301,302,307,308]){
+  await assert.rejects(verifyGoogleToken(t,env,{now,fetcher:async(url,options)=>{
+   assert.equal(options.redirect,"manual");
+   return new Response(JSON.stringify({keys:[jwk]}),{status,headers:{Location:"https://example.invalid/keys"}});
+  }}),/key_service_unavailable/);
+ }
+});
+test("malformed JWKS documents fail closed",async()=>{
+ const t=await jwt();
+ for(const data of [null,{}, {keys:"not-array"}]) await assert.rejects(verifyGoogleToken(t,env,{now,fetcher:async()=>Response.json(data)}),/key_response_invalid/);
 });
