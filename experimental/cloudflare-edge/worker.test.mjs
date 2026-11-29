@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {webcrypto} from "node:crypto";
-import worker, {publicTarget,verifyGoogleToken,OriginIdentity} from "./worker.mjs";
+import worker, {publicTarget,verifyGoogleToken,OriginIdentity,nextAdmission,originWeight} from "./worker.mjs";
+const admit=()=>new Request("https://relay.internal/admit",{method:"POST",headers:{"X-Origin-Weight":"1"}});
+function memoryStorage(initial=[]){
+ const stored=new Map(initial);let queue=Promise.resolve(),alarm=null;
+ const storage={get:async k=>stored.get(k),put:async(k,v)=>stored.set(k,v),delete:async k=>stored.delete(k),setAlarm:async t=>{alarm=t;},
+ transaction(fn){const result=queue.then(()=>fn(storage));queue=result.catch(()=>{});return result;}};
+ return {storage,stored,alarm:()=>alarm};
+}
 if(!globalThis.crypto)globalThis.crypto=webcrypto;
 const env={ORIGIN:"https://example-origin.run.app",INVOKER_SUB:"12345678901234567890",INVOKER_EMAIL:"test@example.invalid"};
 const now=1800000000;
@@ -51,10 +58,10 @@ test("certificate service failure does not authorize",async()=>{
 });
 test("Durable Object missing or nearly expired identity fails closed",async()=>{
  let record=null;
- const relay=new OriginIdentity({storage:{get:async()=>record}},env);
- assert.equal((await relay.fetch(new Request("https://relay.internal/get"))).status,503);
+ const relay=new OriginIdentity({storage:{get:async()=>record,transaction:async fn=>fn({get:async()=>record})}},env);
+ assert.equal((await relay.fetch(admit())).status,503);
  record={token:"test-token",aud:env.ORIGIN,sub:env.INVOKER_SUB,exp:Math.floor(Date.now()/1000)+30};
- assert.equal((await relay.fetch(new Request("https://relay.internal/get"))).status,503);
+ assert.equal((await relay.fetch(admit())).status,503);
 });
 test("outer Worker rejects mutation, unknown routes, missing refresh identity and rate limit before origin",async()=>{
  const e={...env,PUBLIC_LIMIT:{limit:async()=>({success:false})},REFRESH_LIMIT:{limit:async()=>({success:false})}};
@@ -66,8 +73,8 @@ test("outer Worker rejects mutation, unknown routes, missing refresh identity an
 });
 test("public request cannot return internal identity or caller authorization",async()=>{
  const old=globalThis.fetch;
- const stub={fetch:async url=>{
- assert.equal(url,"https://relay.internal/get");
+ const stub={fetch:async (url,opts)=>{
+ assert.equal(url,"https://relay.internal/admit");assert.equal(opts.method,"POST");assert.equal(opts.headers["X-Origin-Weight"],"2");
  return Response.json({token:"fixture-origin-identity",aud:env.ORIGIN,sub:env.INVOKER_SUB,exp:Math.floor(Date.now()/1000)+1800});
  }};
  const e={...env,IDENTITY:{idFromName:()=>1,get:()=>stub},PUBLIC_LIMIT:{limit:async()=>({success:true})}};
@@ -133,7 +140,7 @@ test("rotation rejects an older or competing same-time signed identity and alarm
    stored.get("origin-identity").exp=current-1;
    await relay.alarm();
    assert.equal(stored.has("origin-identity"),false);
-   assert.equal((await relay.fetch(new Request("https://relay.internal/get"))).status,503);
+   assert.equal((await relay.fetch(admit())).status,503);
  }finally{globalThis.fetch=oldFetch;}
 });
 
@@ -141,8 +148,8 @@ test("rotation rejects an older or competing same-time signed identity and alarm
 test("stored identity cannot be reused after the configured audience or subject changes",async()=>{
  const record={token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,exp:Math.floor(Date.now()/1000)+1800};
  for(const e of [{...env,ORIGIN:"https://other-origin.run.app"},{...env,INVOKER_SUB:"99999999999999999999"}]){
-  const relay=new OriginIdentity({storage:{get:async()=>record}},e);
-  assert.equal((await relay.fetch(new Request("https://relay.internal/get"))).status,503);
+  const relay=new OriginIdentity({storage:{get:async()=>record,transaction:async fn=>fn({get:async()=>record})}},e);
+  assert.equal((await relay.fetch(admit())).status,503);
  }
 });
 test("invalid refresh claims are rejected before reaching the shared object",async()=>{
@@ -161,4 +168,96 @@ test("bounded tracking parameters are discarded and never forwarded to Cloud Run
  assert.equal(publicTarget("https://edge.example.invalid/?utm_source=%00",env),null);
  assert.equal(publicTarget("https://edge.example.invalid/?utm_source="+"a".repeat(257),env),null);
  assert.equal(publicTarget("https://edge.example.invalid/__edge/refresh?utm_source=a",env),null);
+});
+
+
+test("weighted UTC windows reject excess, retain day totals and roll over",()=>{
+ const t=86400+30,limits={minute:10,day:12};
+ const a=nextAdmission(undefined,8,limits,t);
+ assert.equal(a.allowed,true);
+ assert.equal(nextAdmission(a.next,4,limits,t).allowed,false);
+ const b=nextAdmission(a.next,4,limits,t+60);
+ assert.equal(b.allowed,true);assert.equal(b.next.dayUnits,12);
+ assert.equal(nextAdmission(b.next,1,limits,t+120).retry,86400-150);
+ assert.equal(nextAdmission(b.next,8,limits,2*86400).next.dayUnits,8);
+ assert.throws(()=>nextAdmission(b.next,1,limits,t),/invalid_budget_state/);
+ assert.throws(()=>nextAdmission({minute:0,day:0,minuteUnits:2,dayUnits:1},1,limits,t),/invalid_budget_state/);
+ assert.equal(originWeight("/county-profile.pdf"),8);
+ assert.equal(originWeight("/snapshot.xlsx"),8);
+ assert.equal(originWeight("/api/state"),4);
+ assert.equal(originWeight("/parcel-sources.csv"),2);
+ assert.equal(originWeight("/"),1);
+});
+
+test("shared admission admits at most the persisted minute budget and survives object recreation",async()=>{
+ const t=Math.floor(Date.now()/1000), minute=Math.floor(t/60),day=Math.floor(t/86400);
+ const record={token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,exp:t+1800};
+ const f=memoryStorage([["origin-identity",record],["origin-admission-v1",{minute,day,minuteUnits:592,dayUnits:592}]]);
+ const r=new OriginIdentity({storage:f.storage},env);
+ const results=await Promise.all(Array.from({length:16},()=>r.fetch(admit())));
+ assert.equal(results.filter(x=>x.status===200).length,8);
+ assert.equal(results.filter(x=>x.status===429).length,8);
+ const again=new OriginIdentity({storage:f.storage},env);
+ assert.equal((await again.fetch(admit())).status,429);
+ assert.equal(f.stored.get("origin-admission-v1").minuteUnits,600);
+ assert.equal((await again.fetch(new Request("https://relay.internal/get"))).status,404);
+ assert.equal((await again.fetch(new Request("https://relay.internal/admit",{method:"POST",headers:{"X-Origin-Weight":"0"}}))).status,400);
+});
+
+test("every public origin call requires admission; rejection or storage failure cannot reach origin",async()=>{
+ const old=globalThis.fetch;let calls=0,originCalls=0,mode=200;
+ const stub={fetch:async(url,opts)=>{
+  calls++;assert.equal(url,"https://relay.internal/admit");
+  if(mode===429)return new Response(null,{status:429,headers:{"Retry-After":"42"}});
+  if(mode===503)throw Error("fixture storage error");
+  return Response.json({token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,exp:Math.floor(Date.now()/1000)+1800});
+ }};
+ const e={...env,IDENTITY:{idFromName:()=>1,get:()=>stub},PUBLIC_LIMIT:{limit:async()=>({success:true})}};
+ const request=()=>new Request("https://edge.example.invalid/",{headers:{"CF-Connecting-IP":"192.0.2.1"}});
+ try{
+  globalThis.fetch=async()=>{originCalls++;return new Response("fixture");};
+  for(let i=0;i<2;i++)assert.equal((await worker.fetch(request(),e)).status,200);
+  mode=429;const denied=await worker.fetch(request(),e);assert.equal(denied.status,429);assert.equal(denied.headers.get("Retry-After"),"42");
+  mode=503;assert.equal((await worker.fetch(request(),e)).status,503);
+  assert.equal(calls,4);assert.equal(originCalls,2);
+ }finally{globalThis.fetch=old;}
+});
+
+test("separate persisted refresh budget rejects excess before key lookup",async()=>{
+ const old=globalThis.fetch,t=Math.floor(Date.now()/1000);
+ const minute=Math.floor(t/60),day=Math.floor(t/86400);
+ const f=memoryStorage([["refresh-admission-v1",{minute,day,minuteUnits:6,dayUnits:6}]]);
+ const r=new OriginIdentity({storage:f.storage},env);
+ const token=await jwt({iat:t-5,exp:t+3500});
+ try{
+  globalThis.fetch=async()=>{throw Error("unexpected key retrieval");};
+  const result=await r.fetch(new Request("https://relay.internal/rotate",{method:"POST",headers:{Authorization:"Bearer "+token}}));
+  assert.equal(result.status,429);
+  assert.equal(f.stored.get("refresh-admission-v1").minuteUnits,6);
+  assert.equal(f.stored.has("origin-admission-v1"),false);
+ }finally{globalThis.fetch=old;}
+});
+
+test("forged plausible refresh claims never reach shared object",async()=>{
+ const old=globalThis.fetch,t=Math.floor(Date.now()/1000);
+ const token=await jwt({iat:t-5,exp:t+3500});const parts=token.split(".");
+ parts[2]=b64(new Uint8Array(256));
+ let contacted=false;
+ const e={...env,REFRESH_LIMIT:{limit:async()=>({success:true})},IDENTITY:{idFromName:()=>{contacted=true;throw Error("unexpected shared object");}}};
+ try{
+  globalThis.fetch=fetcher;
+  const result=await worker.fetch(new Request("https://edge.example.invalid/__edge/refresh",{method:"POST",headers:{"CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+parts.join(".")}}),e);
+  assert.equal(result.status,401);assert.equal(contacted,false);
+ }finally{globalThis.fetch=old;}
+});
+
+test("signing key cache is bounded and does not refresh per unknown key",async()=>{
+ let calls=0;const keys=async()=>{calls++;return Response.json({keys:[jwk]});};
+ const fresh=await jwt();
+ await verifyGoogleToken(fresh,env,{now,fetcher:keys,useCache:true});
+ await verifyGoogleToken(fresh,env,{now:now+10,fetcher:keys,useCache:true});
+ await assert.rejects(verifyGoogleToken(await jwt({},{kid:"other"}),env,{now:now+20,fetcher:keys,useCache:true}),/unknown_key/);
+ assert.equal(calls,1);
+ await verifyGoogleToken(fresh,env,{now:now+301,fetcher:keys,useCache:true});
+ assert.equal(calls,2);
 });
