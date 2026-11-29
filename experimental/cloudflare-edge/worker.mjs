@@ -70,11 +70,14 @@ export async function verifyGoogleToken(token,env,{now=Math.floor(Date.now()/100
     throw Error("invalid_time");
   // No token or attacker-controlled URL is sent to the certificate service.
   let response;
-  try{response=await fetcher(JWKS,{redirect:"error",signal:AbortSignal.timeout(5000)});}catch{throw Error("key_fetch_failed");}
-  if(!response.ok)throw Error("key_service_unavailable");
+  // Workers does not implement redirect:"error"; manual + exact status check
+  // provides the same fail-closed policy without following any redirect.
+  try{response=await fetcher(JWKS,{redirect:"manual",signal:AbortSignal.timeout(5000)});}catch{throw Error("key_fetch_failed");}
+  if(response.status!==200)throw Error("key_service_unavailable");
   let jwks;
   try{jwks=await response.json();}catch{throw Error("key_response_invalid");}
-  const jwk=jwks.keys?.find(k=>k.kid===header.kid&&k.kty==="RSA"&&k.alg==="RS256"&&k.use==="sig");
+  if(!jwks||!Array.isArray(jwks.keys))throw Error("key_response_invalid");
+  const jwk=jwks.keys.find(k=>k&&k.kid===header.kid&&k.kty==="RSA"&&k.alg==="RS256"&&k.use==="sig");
   if(!jwk)throw Error("unknown_key");
   let key,verified;
   try{key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);}catch{throw Error("key_import_failed");}
