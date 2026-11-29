@@ -8,6 +8,20 @@ const RECORD = "origin-identity";
 const REFRESH = "/__edge/refresh";
 const MAX_TOKEN = 8192;
 const TOKEN_MARGIN = 120;
+// A deployment can shorten the signed credential's useful lifetime but cannot
+// extend it beyond the reviewed ceiling or Google expiration safety margin.
+const MAX_IDENTITY_AGE = 3600;
+export function identityMaxAge(env){
+  const raw=env.ORIGIN_IDENTITY_MAX_AGE_SECONDS;
+  if(raw===undefined)return MAX_IDENTITY_AGE;
+  if(typeof raw!=="string"||!/^[1-9][0-9]{0,3}$/.test(raw))throw Error("invalid_identity_age");
+  const n=Number(raw);
+  if(n<30||n>MAX_IDENTITY_AGE)throw Error("invalid_identity_age");
+  return n;
+}
+function usableUntil(record,env){
+  return Math.min(record.exp-TOKEN_MARGIN,record.iat+identityMaxAge(env));
+}
 // Experimental ceilings; tune against measured demand before production cutover.
 const ADMISSION = "origin-admission-v1";
 const ROTATION = "refresh-admission-v1";
@@ -133,7 +147,7 @@ function parseIdentityCandidate(token,env,now){
   if(claims.email!==undefined&&(claims.email!==env.INVOKER_EMAIL||claims.email_verified!==true))throw Error("email_mismatch");
   if(!Number.isInteger(claims.iat)||!Number.isInteger(claims.exp)||
       claims.iat>now+60||claims.iat<now-600||claims.exp<=now+TOKEN_MARGIN||
-      claims.exp-claims.iat>3700||claims.exp<=claims.iat||
+      claims.exp-claims.iat>3700||claims.exp<=claims.iat||usableUntil(claims,env)<=now||
       (claims.nbf!==undefined&&(!Number.isInteger(claims.nbf)||claims.nbf>now+60)))
     throw Error("invalid_time");
   return {segments,header,claims};
@@ -168,8 +182,9 @@ export async function verifyGoogleToken(token,env,{now=Math.floor(Date.now()/100
 }
 function currentRecord(record,env,now){
   return !!record&&typeof record.token==="string"&&record.token.length<=MAX_TOKEN&&
-    record.aud===env.ORIGIN&&record.sub===env.INVOKER_SUB&&Number.isInteger(record.exp)&&
-    record.exp>now+TOKEN_MARGIN;
+    record.aud===env.ORIGIN&&record.sub===env.INVOKER_SUB&&Number.isSafeInteger(record.iat)&&
+    Number.isSafeInteger(record.exp)&&record.iat<=now+60&&record.exp>record.iat&&
+    record.exp-record.iat<=3700&&usableUntil(record,env)>now;
 }
 // Durable Object has no public route. Only the outer Worker can call its stub.
 export class OriginIdentity {
@@ -198,13 +213,14 @@ export class OriginIdentity {
         return output(401,"Invalid origin identity");
       }finally{this.verifying--;}
       const result=await this.state.storage.transaction(async tx=>{
+        if(!currentRecord(value,this.env,Math.floor(Date.now()/1000)))return false;
         const prev=await tx.get(RECORD);
         if(prev&&prev.aud===value.aud&&prev.sub===value.sub){
           if(prev.iat>value.iat)return false;
           if(prev.iat===value.iat)return prev.token===value.token;
         }
         await tx.put(RECORD,value);
-        await tx.setAlarm(value.exp*1000);
+        await tx.setAlarm(usableUntil(value,this.env)*1000);
         return true;
       });
       return output(result?204:409,result?null:"Superseded origin identity");
@@ -228,8 +244,8 @@ export class OriginIdentity {
     await this.state.storage.transaction(async tx=>{
       const prev=await tx.get(RECORD);
       if(!prev)return;
-      if(prev.exp*1000<=Date.now())await tx.delete(RECORD);
-      else await tx.setAlarm(prev.exp*1000);
+      if(!currentRecord(prev,this.env,Math.floor(Date.now()/1000)))await tx.delete(RECORD);
+      else await tx.setAlarm(usableUntil(prev,this.env)*1000);
     });
   }
 }
