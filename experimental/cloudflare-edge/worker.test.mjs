@@ -151,3 +151,14 @@ test("invalid refresh claims are rejected before reaching the shared object",asy
  const r=await worker.fetch(new Request("https://edge.example.invalid/__edge/refresh",{method:"POST",headers:{"CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+t}}),e);
  assert.equal(r.status,401);
 });
+
+
+test("bounded tracking parameters are discarded and never forwarded to Cloud Run",()=>{
+ assert.equal(publicTarget("https://edge.example.invalid/?utm_source=chatgpt.com",env),env.ORIGIN+"/");
+ assert.equal(publicTarget("https://edge.example.invalid/county?utm_source=chatgpt.com&slug=cass&utm_medium=referral",env),env.ORIGIN+"/county?slug=cass");
+ assert.equal(publicTarget("https://edge.example.invalid/county?slug=cass&utm_source=a&utm_source=b",env),null);
+ assert.equal(publicTarget("https://edge.example.invalid/county?slug=cass&utm_source=a&url=https://example.invalid",env),null);
+ assert.equal(publicTarget("https://edge.example.invalid/?utm_source=%00",env),null);
+ assert.equal(publicTarget("https://edge.example.invalid/?utm_source="+"a".repeat(257),env),null);
+ assert.equal(publicTarget("https://edge.example.invalid/__edge/refresh?utm_source=a",env),null);
+});
