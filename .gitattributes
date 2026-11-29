@@ -3,3 +3,5 @@ Dockerfile text eol=lf
 *.yml text eol=lf
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
+Dockerfile.county-scanner text eol=lf
+deploy/county-scanner/clamd.conf text eol=lf

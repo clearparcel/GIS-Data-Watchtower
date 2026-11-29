@@ -1,7 +1,8 @@
 FROM clamav/clamav:1.5.4@sha256:6d87c712e3391e13c1ba6e05dfb074d4b1ddb5a6834b23bb9da990d2a4ef042a
-# Refresh the affected Alpine XML library without changing the pinned ClamAV base.
+# Refresh affected Alpine libraries without changing the pinned ClamAV base.
 USER root
-RUN apk add --no-cache --upgrade 'libxml2>=2.13.9-r5'
+RUN apk add --no-cache --upgrade 'libxml2>=2.13.9-r5' 'libssl3>=3.5.9-r1' 'libcrypto3>=3.5.9-r1' \
+    && if apk info --no-network -e openssl; then apk add --no-cache --upgrade 'openssl>=3.5.9-r1'; fi
 COPY deploy/county-scanner/clamd.conf /etc/clamav/clamd.conf
 ENV TZ=Etc/UTC CLAMAV_NO_MILTERD=true FRESHCLAM_CHECKS=12
 USER clamav
