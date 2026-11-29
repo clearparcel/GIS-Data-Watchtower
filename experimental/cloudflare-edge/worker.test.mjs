@@ -53,7 +53,7 @@ test("Durable Object missing or nearly expired identity fails closed",async()=>{
  let record=null;
  const relay=new OriginIdentity({storage:{get:async()=>record}},env);
  assert.equal((await relay.fetch(new Request("https://relay.internal/get"))).status,503);
- record={token:"test-token",exp:Math.floor(Date.now()/1000)+30};
+ record={token:"test-token",aud:env.ORIGIN,sub:env.INVOKER_SUB,exp:Math.floor(Date.now()/1000)+30};
  assert.equal((await relay.fetch(new Request("https://relay.internal/get"))).status,503);
 });
 test("outer Worker rejects mutation, unknown routes, missing refresh identity and rate limit before origin",async()=>{
@@ -68,13 +68,13 @@ test("public request cannot return internal identity or caller authorization",as
  const old=globalThis.fetch;
  const stub={fetch:async url=>{
  assert.equal(url,"https://relay.internal/get");
- return Response.json({token:"fixture-origin-identity",exp:Math.floor(Date.now()/1000)+1800});
+ return Response.json({token:"fixture-origin-identity",aud:env.ORIGIN,sub:env.INVOKER_SUB,exp:Math.floor(Date.now()/1000)+1800});
  }};
  const e={...env,IDENTITY:{idFromName:()=>1,get:()=>stub},PUBLIC_LIMIT:{limit:async()=>({success:true})}};
  try{
  globalThis.fetch=async (url,opts)=>{
   assert.equal(url,env.ORIGIN+"/snapshot.csv");assert.equal(opts.headers.get("Authorization"),"Bearer fixture-origin-identity");
-  assert.equal(opts.headers.get("Cookie"),null);assert.equal(opts.redirect,"manual");
+  assert.equal(opts.headers.get("Cookie"),null);assert.equal(opts.redirect,"manual");assert.equal(opts.cache,"no-store");
   return new Response("public CSV",{status:200,headers:{"Content-Type":"text/csv","Content-Disposition":"attachment; filename=fixture.csv","Set-Cookie":"private=1","Authorization":"never-forward","Content-Security-Policy":"default-src 'none'"}});
  };
  const r=await worker.fetch(new Request("https://edge.example.invalid/snapshot.csv",{headers:{"CF-Connecting-IP":"192.0.2.1","Authorization":"Bearer caller","Cookie":"secret=1"}}),e);
@@ -135,4 +135,19 @@ test("rotation rejects an older or competing same-time signed identity and alarm
    assert.equal(stored.has("origin-identity"),false);
    assert.equal((await relay.fetch(new Request("https://relay.internal/get"))).status,503);
  }finally{globalThis.fetch=oldFetch;}
+});
+
+
+test("stored identity cannot be reused after the configured audience or subject changes",async()=>{
+ const record={token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,exp:Math.floor(Date.now()/1000)+1800};
+ for(const e of [{...env,ORIGIN:"https://other-origin.run.app"},{...env,INVOKER_SUB:"99999999999999999999"}]){
+  const relay=new OriginIdentity({storage:{get:async()=>record}},e);
+  assert.equal((await relay.fetch(new Request("https://relay.internal/get"))).status,503);
+ }
+});
+test("invalid refresh claims are rejected before reaching the shared object",async()=>{
+ const e={...env,REFRESH_LIMIT:{limit:async()=>({success:true})},IDENTITY:{idFromName:()=>{throw Error("unexpected shared object access");}}};
+ const t=await jwt({iat:Math.floor(Date.now()/1000)-10,exp:Math.floor(Date.now()/1000)+3500,aud:"https://other-origin.run.app"});
+ const r=await worker.fetch(new Request("https://edge.example.invalid/__edge/refresh",{method:"POST",headers:{"CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+t}}),e);
+ assert.equal(r.status,401);
 });
