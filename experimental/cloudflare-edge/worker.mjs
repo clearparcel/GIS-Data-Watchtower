@@ -2,6 +2,8 @@
 // Configuration contains only the dedicated canary origin and invoker identity.
 // The short-lived Google ID token never enters logs, HTTP responses, R2, or Git.
 const JWKS = "https://www.googleapis.com/oauth2/v3/certs";
+const JWKS_MAX_AGE = 300;
+let keyCache=null;
 const RECORD = "origin-identity";
 const REFRESH = "/__edge/refresh";
 const MAX_TOKEN = 8192;
@@ -120,17 +122,26 @@ function parseIdentityCandidate(token,env,now){
     throw Error("invalid_time");
   return {segments,header,claims};
 }
-export async function verifyGoogleToken(token,env,{now=Math.floor(Date.now()/1000),fetcher=fetch}={}){
+export async function verifyGoogleToken(token,env,{now=Math.floor(Date.now()/1000),fetcher=fetch,useCache=false}={}){
   const {segments,header,claims}=parseIdentityCandidate(token,env,now);
   // No token or attacker-controlled URL is sent to the certificate service.
-  let response;
-  // Workers does not implement redirect:"error"; manual + exact status check
-  // provides the same fail-closed policy without following any redirect.
-  try{response=await fetcher(JWKS,{redirect:"manual",signal:AbortSignal.timeout(5000)});}catch{throw Error("key_fetch_failed");}
-  if(response.status!==200)throw Error("key_service_unavailable");
   let jwks;
-  try{jwks=await response.json();}catch{throw Error("key_response_invalid");}
-  if(!jwks||!Array.isArray(jwks.keys))throw Error("key_response_invalid");
+  // Cache only parsed public key material, never credentials, fetch promises,
+  // or response streams. Unknown keys fail closed until the bounded cache expires.
+  if(useCache&&keyCache&&keyCache.fetcher===fetcher&&keyCache.loaded<=now&&keyCache.until>now){
+    jwks=keyCache.jwks;
+  }else{
+    let response;
+    try{response=await fetcher(JWKS,{redirect:"manual",signal:AbortSignal.timeout(5000)});}catch{throw Error("key_fetch_failed");}
+    if(response.status!==200)throw Error("key_service_unavailable");
+    try{
+      const raw=await response.text();
+      if(raw.length>65536)throw Error("key_response_invalid");
+      jwks=JSON.parse(raw);
+    }catch{throw Error("key_response_invalid");}
+    if(!jwks||!Array.isArray(jwks.keys)||jwks.keys.length<1||jwks.keys.length>64)throw Error("key_response_invalid");
+    if(useCache)keyCache={jwks,fetcher,loaded:now,until:now+JWKS_MAX_AGE};
+  }
   const jwk=jwks.keys.find(k=>k&&k.kid===header.kid&&k.kty==="RSA"&&k.alg==="RS256"&&k.use==="sig");
   if(!jwk)throw Error("unknown_key");
   let key,verified;
@@ -158,9 +169,11 @@ export class OriginIdentity {
       this.verifying++;
       let value;
       try{
-        const decision=await this.state.storage.transaction(tx=>reserve(tx,ROTATION,1,REFRESH_BUDGET,Math.floor(Date.now()/1000)));
+        let decision;
+        try{decision=await this.state.storage.transaction(tx=>reserve(tx,ROTATION,1,REFRESH_BUDGET,Math.floor(Date.now()/1000)));}
+        catch{return output(503,"Refresh budget unavailable");}
         if(!decision.allowed)return throttled(decision);
-        value=await verifyGoogleToken(candidate,this.env);
+        value=await verifyGoogleToken(candidate,this.env,{useCache:true});
       }
       catch(error){
         const safe=new Set(["invalid_token","bad_base64","invalid_header","invalid_origin","issuer_mismatch","audience_mismatch","subject_mismatch","email_mismatch","invalid_time","key_service_unavailable","unknown_key","invalid_signature","decode_failed","key_fetch_failed","key_response_invalid","key_import_failed","verify_failed"]);
@@ -232,7 +245,7 @@ export default {async fetch(request,env){
       catch{return output(401,"Invalid origin identity");}
       // Verify before spending shared-object capacity. The object also checks
       // the signature and maintains a separate persistent refresh budget.
-      try{await verifyGoogleToken(auth.slice(7),env);}catch{return output(401,"Invalid origin identity");}
+      try{await verifyGoogleToken(auth.slice(7),env,{useCache:true});}catch{return output(401,"Invalid origin identity");}
       const stub=env.IDENTITY.get(env.IDENTITY.idFromName("origin"));
       const r=await stub.fetch("https://relay.internal/rotate",{method:"POST",headers:{"Authorization":auth}});
       // Never forward a response body from the identity object to the Internet.
