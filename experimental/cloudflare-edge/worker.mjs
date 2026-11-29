@@ -5,6 +5,9 @@ const JWKS = "https://www.googleapis.com/oauth2/v3/certs";
 const JWKS_MAX_AGE = 300;
 let keyCache=null;
 const RECORD = "origin-identity";
+const WATERMARK = "origin-rotation-watermark-v1";
+const REPLAY = "refresh-replay-v1";
+const REPLAY_BUDGET = Object.freeze({minute:12,day:288});
 const REFRESH = "/__edge/refresh";
 const MAX_TOKEN = 8192;
 const TOKEN_MARGIN = 120;
@@ -186,6 +189,42 @@ function currentRecord(record,env,now){
     Number.isSafeInteger(record.exp)&&record.iat<=now+60&&record.exp>record.iat&&
     record.exp-record.iat<=3700&&usableUntil(record,env)>now;
 }
+async function rotationStamp(record){
+  if(!record||!Number.isSafeInteger(record.iat)||record.iat<0||
+    typeof record.aud!=="string"||typeof record.sub!=="string"||
+    typeof record.token!=="string"||!record.token||record.token.length>MAX_TOKEN)
+    throw Error("invalid_rotation_state");
+  const bytes=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(record.token)));
+  const fingerprint=Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
+  return {iat:record.iat,aud:record.aud,sub:record.sub,fingerprint};
+}
+async function readWatermark(tx,record){
+  const existing=await tx.get(WATERMARK);
+  if(existing!==undefined){
+    if(!existing||!Number.isSafeInteger(existing.iat)||existing.iat<0||
+      typeof existing.aud!=="string"||typeof existing.sub!=="string"||
+      typeof existing.fingerprint!=="string"||!/^[0-9a-f]{64}$/.test(existing.fingerprint))
+      throw Error("invalid_rotation_state");
+    return existing;
+  }
+  // Upgrade legacy state without deleting its last accepted issuance time.
+  if(record){
+    const stamp=await rotationStamp(record);
+    await tx.put(WATERMARK,stamp);
+    return stamp;
+  }
+  return null;
+}
+function classifyRotation(stamp,previous,record,candidate,env,now){
+  if(!previous)return "new";
+  // An intentional origin/identity change requires a separate reviewed
+  // namespace, not automatic watermark reset or credential reuse.
+  if(previous.aud!==stamp.aud||previous.sub!==stamp.sub||previous.iat>stamp.iat)return "rejected";
+  if(previous.iat<stamp.iat)return "new";
+  if(previous.fingerprint!==stamp.fingerprint)return "rejected";
+  if(!currentRecord(record,env,now)||record.token!==candidate)return "rejected";
+  return "duplicate";
+}
 // Durable Object has no public route. Only the outer Worker can call its stub.
 export class OriginIdentity {
   constructor(state,env){this.state=state;this.env=env;this.verifying=0;}
@@ -193,37 +232,50 @@ export class OriginIdentity {
     const path=new URL(request.url).pathname;
     if(path==="/rotate"&&request.method==="POST"){
       const candidate=request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9_.-]+)$/)?.[1];
-      try{parseIdentityCandidate(candidate,this.env,Math.floor(Date.now()/1000));}
-      catch{return output(401,"Invalid origin identity");}
-      // Bound shared verification work even if claims look plausible.
+      let claims,stamp;
+      try{
+        claims=parseIdentityCandidate(candidate,this.env,Math.floor(Date.now()/1000)).claims;
+        stamp=await rotationStamp({...claims,token:candidate});
+      }catch{return output(401,"Invalid origin identity");}
+      // The outer Worker already verifies the signature, but the object must
+      // independently verify every new identity before it is committed.
       if(this.verifying>=2)return output(429,"Too many refresh attempts",{"Retry-After":"10"});
       this.verifying++;
-      let value;
       try{
-        let decision;
-        try{decision=await this.state.storage.transaction(tx=>reserve(tx,ROTATION,1,REFRESH_BUDGET,Math.floor(Date.now()/1000)));}
-        catch{return output(503,"Refresh budget unavailable");}
-        if(!decision.allowed)return throttled(decision);
-        value=await verifyGoogleToken(candidate,this.env,{useCache:true});
-      }
-      catch(error){
-        const safe=new Set(["invalid_token","bad_base64","invalid_header","invalid_origin","issuer_mismatch","audience_mismatch","subject_mismatch","email_mismatch","invalid_time","key_service_unavailable","unknown_key","invalid_signature","decode_failed","key_fetch_failed","key_response_invalid","key_import_failed","verify_failed"]);
-        // Only a fixed diagnostic label; no credential, request header, claim, or error detail.
-        console.warn("watchtower_canary_auth",safe.has(error?.message)?error.message:"internal_validation_error");
-        return output(401,"Invalid origin identity");
-      }finally{this.verifying--;}
-      const result=await this.state.storage.transaction(async tx=>{
-        if(!currentRecord(value,this.env,Math.floor(Date.now()/1000)))return false;
-        const prev=await tx.get(RECORD);
-        if(prev&&prev.aud===value.aud&&prev.sub===value.sub){
-          if(prev.iat>value.iat)return false;
-          if(prev.iat===value.iat)return prev.token===value.token;
-        }
-        await tx.put(RECORD,value);
-        await tx.setAlarm(usableUntil(value,this.env)*1000);
-        return true;
-      });
-      return output(result?204:409,result?null:"Superseded origin identity");
+        const pre=await this.state.storage.transaction(async tx=>{
+          const now=Math.floor(Date.now()/1000),record=await tx.get(RECORD);
+          const previous=await readWatermark(tx,record);
+          const kind=classifyRotation(stamp,previous,record,candidate,this.env,now);
+          if(kind==="rejected")return {kind};
+          // Exact, still-valid, previously verified tokens are idempotent.
+          // They cannot use up the separate allowance for new identities.
+          const budget=kind==="duplicate"?REPLAY_BUDGET:REFRESH_BUDGET;
+          const key=kind==="duplicate"?REPLAY:ROTATION;
+          return {kind,decision:await reserve(tx,key,1,budget,now)};
+        });
+        if(pre.kind==="rejected")return output(409,"Superseded origin identity");
+        if(!pre.decision.allowed)return throttled(pre.decision);
+        if(pre.kind==="duplicate")return output(204);
+        let value;
+        try{value=await verifyGoogleToken(candidate,this.env,{useCache:true});}
+        catch{return output(401,"Invalid origin identity");}
+        // Re-read inside the final transaction: another rotation may have
+        // completed while key verification was awaiting I/O.
+        const result=await this.state.storage.transaction(async tx=>{
+          const now=Math.floor(Date.now()/1000),record=await tx.get(RECORD);
+          if(!currentRecord(value,this.env,now))return false;
+          const previous=await readWatermark(tx,record);
+          const kind=classifyRotation(stamp,previous,record,candidate,this.env,now);
+          if(kind==="rejected")return false;
+          if(kind==="duplicate")return true;
+          await tx.put(WATERMARK,stamp);
+          await tx.put(RECORD,value);
+          await tx.setAlarm(usableUntil(value,this.env)*1000);
+          return true;
+        });
+        return output(result?204:409,result?null:"Superseded origin identity");
+      }catch{return output(503,"Refresh unavailable");}
+      finally{this.verifying--;}
     }
     if(path==="/admit"&&request.method==="POST"){
       const weight=Number(request.headers.get("X-Origin-Weight"));
@@ -244,6 +296,7 @@ export class OriginIdentity {
     await this.state.storage.transaction(async tx=>{
       const prev=await tx.get(RECORD);
       if(!prev)return;
+      await readWatermark(tx,prev);
       if(!currentRecord(prev,this.env,Math.floor(Date.now()/1000)))await tx.delete(RECORD);
       else await tx.setAlarm(usableUntil(prev,this.env)*1000);
     });
