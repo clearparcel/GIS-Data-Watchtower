@@ -52,6 +52,9 @@ class SupplyChainTests(unittest.TestCase):
         dockerfile = (ROOT / "Dockerfile.county-scanner").read_text(encoding="utf-8")
         self.assertRegex(dockerfile, r"^FROM clamav/clamav:[^\n]+@sha256:[0-9a-f]{64}")
         self.assertIn("RUN apk add --no-cache --upgrade 'libxml2>=2.13.9-r5'", dockerfile)
+        self.assertIn("'libssl3>=3.5.9-r1'", dockerfile)
+        self.assertIn("'libcrypto3>=3.5.9-r1'", dockerfile)
+        self.assertIn("'openssl>=3.5.9-r1'", dockerfile)
         self.assertEqual([line for line in dockerfile.splitlines() if line.startswith("USER ")],
                          ["USER root", "USER clamav"])
         self.assertTrue(dockerfile.rstrip().endswith('ENTRYPOINT ["/init-unprivileged"]'))
