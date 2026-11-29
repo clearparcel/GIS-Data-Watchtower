@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {webcrypto} from "node:crypto";
-import worker, {publicTarget,verifyGoogleToken,OriginIdentity,nextAdmission,originWeight,originLimits,identityMaxAge} from "./worker.mjs";
+import worker, {publicTarget,verifyGoogleToken,OriginIdentity,nextAdmission,originWeight,originLimits,identityMaxAge,refreshDiagnostic} from "./worker.mjs";
 const admit=()=>new Request("https://relay.internal/admit",{method:"POST",headers:{"X-Origin-Weight":"1"}});
 function memoryStorage(initial=[]){
  const stored=new Map(initial);let queue=Promise.resolve(),alarm=null;
@@ -332,4 +332,26 @@ test("identical verified token retries have a separate allowance and cannot star
   assert.equal((await rotate(await jwt({iat:t-1,exp:t+3500}))).status,204);
   assert.equal(f.stored.get("refresh-admission-v1").dayUnits,2);
  }finally{globalThis.fetch=old;}
+});
+
+
+test("refresh diagnostics emit only allowlisted stage and reason labels",()=>{
+ const points=[],e={...env,REFRESH_DIAGNOSTICS:{writeDataPoint:p=>points.push(p)}};
+ refreshDiagnostic(e,"edge_signature","fixture-do-not-record");
+ refreshDiagnostic(e,"fixture-invalid-stage","accepted");
+ refreshDiagnostic(e,"object_rotation","accepted");
+ assert.deepEqual(points,[
+  {indexes:["refresh-v1"],blobs:["edge_signature","internal_error"],doubles:[1]},
+  {indexes:["refresh-v1"],blobs:["object_rotation","accepted"],doubles:[1]}
+ ]);
+ assert.doesNotThrow(()=>refreshDiagnostic({...env,REFRESH_DIAGNOSTICS:{writeDataPoint(){throw Error("fixture")}}},"edge_result","accepted"));
+});
+
+test("stale issuance diagnostic preserves existing rejection and never contacts shared object",async()=>{
+ const t=Math.floor(Date.now()/1000),points=[];
+ const token=await jwt({iat:t-601,exp:t+2900});
+ const e={...env,REFRESH_DIAGNOSTICS:{writeDataPoint:p=>points.push(p)},REFRESH_LIMIT:{limit:async()=>({success:true})},IDENTITY:{idFromName:()=>{throw Error("unexpected shared object");}}};
+ const result=await worker.fetch(new Request("https://edge.example.invalid/__edge/refresh",{method:"POST",headers:{"CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+token}}),e);
+ assert.equal(result.status,401);assert.equal(await result.text(),"Invalid origin identity");
+ assert.deepEqual(points,[{indexes:["refresh-v1"],blobs:["edge_prefilter","issuance_too_old"],doubles:[1]}]);
 });
