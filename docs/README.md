@@ -41,6 +41,7 @@ Choose the path that matches what you want to do. For the live dashboard and a c
 | [Public dashboard hosting](public-dashboard-hosting.md) | Anonymous sanitized service, access boundaries, publication, and freshness |
 | [Release policy](release-policy.md) | Versioning, evidence, and rollback expectations |
 | [v0.6.4 release candidate](release-v0.6.4.md) | Proposed public edge and compatible health alias; not deployed |
+| [Keyless edge continuation](ai/handoffs/2026-11-30-keyless-edge-monitoring.md) | Current staging acceptance, open gates and continuation instructions |
 | [Current v0.6.3 release](release-v0.6.3.md) | Runtime library security maintenance |
 | [v0.6.2 release](release-v0.6.2.md) | Literal provider URLs for curl checks |
 | [v0.6.1 release](release-v0.6.1.md) | Host-wide provider backoff after interrupted curl transfers |

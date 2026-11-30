@@ -1,8 +1,10 @@
 # Project status
 
-## v0.6.4 edge migration release candidate — not deployed
+## v0.6.4 edge migration release candidate - not deployed (November 30, 2026)
 
-[PR #294](https://github.com/clearparcel/GIS-Data-Watchtower/pull/294) adds a compatible public health alias and experimental keyless public edge. The isolated acceptance evidence is scoped; the production build, review, monitoring and authorized cutover gates remain open. Production remains v0.6.3. See [release candidate notes](docs/release-v0.6.4.md).
+[PR #294](https://github.com/clearparcel/GIS-Data-Watchtower/pull/294) remains draft and unmerged. Production remains v0.6.3. The reviewed implementation passed scoped public gateway, renewal, security, route and build checks. Isolated email notification handoff, native Google metric submission and keyless Cloudflare Analytics SQL binding tests passed. The keyless six-signal integration is a private staging prototype, not yet checked into the repository or deployed as a monitor.
+
+**NO-GO for production cutover.** Remaining gates: authenticated keyless report transport and hosted monitoring integration, native metric incident opening/recovery and heartbeat absence, authenticated private dashboard navigation/downloads, production-specific release/build and rollback acceptance, actual incremental cost observation, and separate owner approval for routing and retirement. The original production schedules and networking remain in place. See [release candidate notes](docs/release-v0.6.4.md) and the [current continuation handoff](docs/ai/handoffs/2026-11-30-keyless-edge-monitoring.md).
 
 ## v0.6.3 deployed November 29, 2026
 

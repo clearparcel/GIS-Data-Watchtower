@@ -9,16 +9,17 @@ Status: proposed, not merged, tagged, or deployed. The current supported and dep
 - Keep public storage read-only and isolated from private operational routes, provider polling and scheduling.
 - Preserve current authentication checks, public indexing policy, and bounded global admission controls.
 - Update release records to match the already-published v0.6.3 security release.
-- Add optional fixed-label admission and public response monitoring, with sampled pre-admission denials and corrected concurrent duplicate-rotation classification. Add a local read-only evaluator and synthetic notification rehearsal. Add a bounded read-only collection preview and separate durable SQLite test outbox. Live collector credential scope, production delivery integration and actual notification acceptance remain open.
+- Add optional fixed-label admission and public response monitoring, with sampled pre-admission denials and corrected concurrent duplicate-rotation classification. Add a local read-only evaluator and synthetic notification rehearsal. Add a bounded read-only collection preview and separate durable SQLite test outbox. The direct-token collector is a retained experiment; the preferred keyless analytics adapter has been proven in private staging but is not yet checked into this branch. Synthetic log-to-email handoff and native metric submission passed. Hosted integration and native metric incident lifecycle remain open.
 
 ## Candidate acceptance and release gates
 
-The earlier isolated gateway source passed credential renewal, bounded admission, public route and browser checks, and a small paired latency sample. These checks are scoped to the earlier reviewed source and environment; they are not approval of a production build, sustained load, cost savings, or private authenticated navigation.
+The [November 30 continuation handoff](ai/handoffs/2026-11-30-keyless-edge-monitoring.md) is the current acceptance matrix. Scoped gateway, Wrangler bundle, native Analytics SQL binding, six-signal evaluator integration, metric submission and synthetic log-to-email handoff passed. The keyless adapter and managed transport remain private prototypes. Native metric incident opening/recovery/absence, authenticated report transport, full private navigation/downloads and production acceptance are still open. The implementation head had eight passing CI checks; subsequent changes need fresh checks. Small isolated latency samples and cost estimates are not sustained-load or verified savings evidence.
 
 - [ ] Review the exact versioned candidate diff and run its full CI matrix.
 - [ ] Recheck live semantic version and verify the version preflight before the coordinated rollout.
 - [ ] Build immutable images from clean committed source with explicit build identity; enforce applicable vulnerability and staging checks.
-- [ ] Verify production-specific origin isolation, signed refresh, monitoring, public and private route acceptance, and rollback readiness.
+- [ ] Integrate and review the approved keyless monitoring report path; independently accept native metric incident opening/recovery and heartbeat absence.
+- [ ] Verify production-specific origin isolation, signed refresh, monitoring, public and authenticated private route/download acceptance, and rollback readiness.
 - [ ] Obtain explicit cutover approval; observe performance, availability and incremental costs. Preserve existing networking for rollback.
 - [ ] Record actual deployed source, verification scope and date; tag and publish per the release policy. Separately approve any later retirement.
 

@@ -8,7 +8,7 @@
 
 **[Explore the live public dashboard](https://gis-watchtower.clear-parcel.com/)** · **[User guide](docs/user-guide.md)** · **[Documentation index](docs/README.md)**
 
-**Source version: v0.6.4.** Release candidate, not deployed. See the [edge migration release candidate notes](docs/release-v0.6.4.md). The supported release remains v0.6.3.
+**Source version: v0.6.4.** Release candidate, not deployed. See the [edge migration release candidate notes](docs/release-v0.6.4.md). The supported release remains v0.6.3. The [current migration handoff](docs/ai/handoffs/2026-11-30-keyless-edge-monitoring.md) records scoped staging acceptance and the remaining no-go gates.
 
 The public dashboard, internal dashboard, county editor, regular cloud worker,
 public publisher and weekly digest run **v0.6.3**, deployed November 29, 2026. See the

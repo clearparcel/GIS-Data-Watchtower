@@ -2,6 +2,10 @@
 
 The existing public Cloud Run application remains the source of truth. This experiment preserves the dynamic public routes, snapshot exports, CSP and freshness behavior rather than duplicating the dashboard in JavaScript or writing hundreds of R2 files on every publication.
 
+## Current status - November 30, 2026
+
+Read the [current continuation handoff](../../docs/ai/handoffs/2026-11-30-keyless-edge-monitoring.md) first. It supersedes outstanding-gate wording in dated historical acceptance sections below. The preferred analytics transport is a separate private Worker with the native Analytics SQL binding, successfully tested in an isolated hosted environment. The adapter and managed metric transport are private staging prototypes, not checked-in production features. The existing direct-credential collector and SQLite outbox below remain experimental. Log-to-email handoff and native metric write/readback passed; native metric incident lifecycle, authenticated report transport and private dashboard acceptance remain open. Production cutover and retirement are not authorized.
+
 ## Trust model
 
 - A dedicated service account receives only Cloud Run Invoker on the isolated public canary; never on the private dashboard or other services. No service account key or broad project role.
@@ -263,9 +267,12 @@ read access token in WATCHTOWER_EDGE_LOGGING_ACCESS_TOKEN, injected by an
 approved runtime; do not put credentials into JSON, command arguments,
 source, logs or persistent state. No credential discovery or renewal is
 provided. Missing credentials return unknown for the corresponding reads.
-The collector does not bypass platform permission checks. Real direct
-API transport and scoped credential provisioning remain acceptance gates;
-the automated tests use synthetic API responses matching verified shapes.
+The collector does not bypass platform permission checks. Direct Google
+Logging and health reads passed in isolated tests. Direct Cloudflare token
+authentication failed; the preferred separate native Analytics SQL binding
+passed hosted staging instead. The direct-token preview is retained for
+historical context, not the preferred unattended design. See the current
+continuation handoff for integration gates.
 
 The separate Node 24 SQLite TestLedger requires an explicit local .sqlite
 file and immutable test-* scope, and does not open the existing provider
@@ -292,8 +299,9 @@ filesystem, concurrent operator reconciliation with a running sender,
 or a production provider ledger. The test outbox preserves chronological
 transitions; production stale-event supersession, escalation,
 persistent storage and acknowledgement policy require separate review.
-Before activation, validate read-only transport in isolated live scope,
-choose durable deployment storage and a separate fixed-label notification
-route, approve the exact test email and destination, verify receipt and
-operator acknowledgement, and measure operating cost. The existing
-provider alert framework, data, public Worker and schedules are unchanged.
+Before activation, integrate the approved private keyless report transport
+and native managed incident path, verify actual issue and absence lifecycle
+and operator acknowledgement, and measure operating cost. The isolated
+log-to-email repeat test verified receipt; the local test ledger is not
+production delivery. The existing provider alert framework, data, public
+Worker and schedules are unchanged.
