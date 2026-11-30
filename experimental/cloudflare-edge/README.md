@@ -226,3 +226,74 @@ query/health/scheduler collector and durable delivery adapter, verify real
 alert routing and operator acknowledgment in separately approved test scope,
 and tune thresholds, ingestion delay, escalation and reconciliation. Existing
 provider alert ledger and schedules are untouched.
+
+
+## Bounded collection and durable test outbox
+
+The one-shot collector uses four previously validated Analytics Engine
+queries, one exact-scope Google Cloud Logging entries:list request, and
+one independent public HTTPS /healthz probe. The analytics and Logging
+POSTs are read-only query APIs. The probe carries no credentials. Each
+request rejects redirects, has a 12-second timeout and a 256 KiB response
+bound. Failed or malformed evidence is unavailable, not zero. The Logging
+adapter requires exact project, location, job ID, AttemptFinished type and
+job resource name; rejects pagination/ambiguous HTTP evidence; and projects
+only UTC completion timestamps and HTTP status. The health adapter verifies
+publication timestamp, age, available directory and status. Configure the
+publication age to match the reviewed origin. An explicitly inactive
+deployment produces no requests at all.
+
+The local collection preview consumes a private JSON configuration on
+stdin (64 KiB bound), and outputs only fixed-label findings, transitions
+and a synthetic digest. It neither schedules nor sends anything:
+
+    node experimental/cloudflare-edge/monitor-collect-preview.mjs < private-config.json
+
+Configuration envelope: scope contains active (boolean), account (Cloudflare
+account ID), edgeDataset and refreshDataset (distinct deployment datasets),
+project, location, job (exact dedicated refresh job ID), healthUrl (exact
+reviewed HTTPS /healthz URL), maxPublicationAgeSeconds. The outer document
+may contain minuteLimit, dayLimit and prior as in the evaluator preview.
+The operator must independently verify deployment identity, dataset
+ownership, host and limits; syntactic validation alone cannot establish
+correct ownership. Keep real configuration outside Git. Use only an
+explicitly authorized Analytics Engine read credential in
+WATCHTOWER_EDGE_CF_ANALYTICS_TOKEN and an authorized short-lived Logging
+read access token in WATCHTOWER_EDGE_LOGGING_ACCESS_TOKEN, injected by an
+approved runtime; do not put credentials into JSON, command arguments,
+source, logs or persistent state. No credential discovery or renewal is
+provided. Missing credentials return unknown for the corresponding reads.
+The collector does not bypass platform permission checks. Real direct
+API transport and scoped credential provisioning remain acceptance gates;
+the automated tests use synthetic API responses matching verified shapes.
+
+The separate Node 24 SQLite TestLedger requires an explicit local .sqlite
+file and immutable test-* scope, and does not open the existing provider
+alert ledger. It atomically records monotonic observations, incident
+transition state and queued fixed-label events. Same-time replays do not
+enqueue again; older observations fail closed. A SQLite immediate
+transaction claims one oldest queued batch at a time across connections.
+No send is implicit. A confirmed test receiver handoff marks sent, not
+operator-acknowledged. A failed/uncertain handoff becomes ambiguous; a
+crash after claiming leaves sending. Both block further claims across
+restarts until explicitly reconciled by an operator who has first
+confirmed the sender stopped and checked the actual outcome. Confirmed
+non-delivery is discarded, not automatically retried. Operator
+acknowledgement requires a separate confirmed action. Inactive deployment
+holds queued work. Batches older than 24 hours are held; the test ledger
+is bounded to 1000 batches, with explicit archive/reconciliation needed
+before further use. Do not delete or replace a ledger to bypass a hold.
+
+The local outbox is a test-only prototype, not the deployed durable
+delivery service. Its explicit receiver is injected by tests; it has no
+production email transport, external API write, service scheduler or
+automatic recovery of abandoned claims. Do not use a shared/network
+filesystem, concurrent operator reconciliation with a running sender,
+or a production provider ledger. The test outbox preserves chronological
+transitions; production stale-event supersession, escalation,
+persistent storage and acknowledgement policy require separate review.
+Before activation, validate read-only transport in isolated live scope,
+choose durable deployment storage and a separate fixed-label notification
+route, approve the exact test email and destination, verify receipt and
+operator acknowledgement, and measure operating cost. The existing
+provider alert framework, data, public Worker and schedules are unchanged.
