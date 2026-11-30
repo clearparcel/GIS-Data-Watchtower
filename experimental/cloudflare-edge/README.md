@@ -103,18 +103,17 @@ provide a hard cost ceiling under distributed abuse.
 Read-only Analytics Engine SQL examples (replace the illustrative dataset
 identifiers with the separately approved deployment dataset names):
 
-    SELECT double4 AS utc_minute, max(double2) AS observed_minute_units,
-           sum(double1 * _sample_interval) AS estimated_weight
+    SELECT double4, max(double2), sum(double1 * _sample_interval)
     FROM edge_dataset
     WHERE timestamp > NOW() - INTERVAL '1' HOUR
       AND index1 = 'admission-v1'
-    GROUP BY double4 ORDER BY double4 DESC LIMIT 65
+    GROUP BY double4 LIMIT 65
 
-    SELECT double5 AS utc_day, max(double3) AS observed_day_units
+    SELECT double5, max(double3)
     FROM edge_dataset
     WHERE timestamp > NOW() - INTERVAL '2' DAY
       AND index1 = 'admission-v1'
-    GROUP BY double5 ORDER BY double5 DESC LIMIT 4
+    GROUP BY double5 LIMIT 4
 
     SELECT blob1, sum(double1 * _sample_interval) AS estimated_count
     FROM edge_dataset
@@ -135,6 +134,16 @@ identifiers with the separately approved deployment dataset names):
       AND index1 = 'refresh-v1' AND blob1 = 'object_rotation'
       AND blob2 = 'accepted'
     GROUP BY blob2 LIMIT 1
+
+The minute and day queries intentionally use unaliased grouping columns and
+no ORDER BY: that form was verified against isolated live Analytics Engine
+data; the earlier aliased grouping/ordering form returned HTTP 422.
+Read the minute number from double4, observed maximum from max(double2),
+and estimated weight from sum(double1 * _sample_interval). Read the day
+number from double5 and observed maximum from max(double3). Select the
+intended UTC bucket in the monitoring consumer, not by result row order.
+Treat a missing bucket, query failure, or an unexpectedly full result
+limit as unknown; do not substitute a previous bucket or zero.
 
 Use observed maximum counters as lower bounds, not estimated exact maxima;
 compare only the currently configured UTC windows and ceilings. Initial
