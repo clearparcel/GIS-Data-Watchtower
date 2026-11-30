@@ -43,7 +43,7 @@ jobs:
         run: python -W error::ResourceWarning -m unittest discover -s tests -q
       - name: Cloudflare edge security and routing tests
         if: matrix.os == 'ubuntu-24.04' && matrix.python-version == '3.12'
-        run: node --test experimental/cloudflare-edge/worker.test.mjs experimental/cloudflare-edge/monitor.test.mjs experimental/cloudflare-edge/monitor-collector.test.mjs experimental/cloudflare-edge/monitor-ledger.test.mjs
+        run: node --test experimental/cloudflare-edge/*.test.mjs
       - name: CLI smoke test
         # The fresh example has no state file: status must report it as
         # uninitialized with exit 1 rather than as healthy.

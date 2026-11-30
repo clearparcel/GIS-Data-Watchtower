@@ -113,7 +113,7 @@ async function collectScheduler(s,google,fetcher,clock,timeoutMs){
     const scope="resource.type = \"cloud_scheduler_job\" AND resource.labels.project_id = \""+s.project+"\" AND resource.labels.location = \""+s.location+"\" AND resource.labels.job_id = \""+s.job+"\" AND jsonPayload.@type = \""+ATTEMPT+"\" AND timestamp >= \""+start+"\"";
     const response=await request(fetcher,"https://logging.googleapis.com/v2/entries:list",{method:"POST",
       headers:{"Authorization":"Bearer "+token(google),"Content-Type":"application/json"},
-      body:JSON.stringify({resourceNames:["projects/"+s.project],filter:scope,orderBy:"timestamp desc",pageSize:20})},timeoutMs);
+      body:JSON.stringify({resourceNames:[s.logView??("projects/"+s.project)],filter:scope,orderBy:"timestamp desc",pageSize:20})},timeoutMs);
     if(response.status!==200||!response.data||typeof response.data!=="object"||Array.isArray(response.data))throw Error("log query failed");
     const r=response.data,entries=r.entries??[];
     if(r.nextPageToken||!Array.isArray(entries)||entries.length>=20)throw Error("log query incomplete");
@@ -155,4 +155,23 @@ export async function collect(scope,{cfToken,googleToken,fetcher=fetch,clock=Dat
   const q=queries(s),keys=Object.keys(q);
   const result=await Promise.all([...keys.map(k=>collectQuery(s,k,q[k],cfToken,fetcher,clock,timeoutMs)),collectScheduler(s,googleToken,fetcher,clock,timeoutMs),collectHealth(s,fetcher,clock,timeoutMs)]);
   return {active:true,queries:Object.fromEntries(keys.map((k,i)=>[k,result[i]])),scheduler:result[4],health:result[5]};
+}
+
+// Hosted keyless collector: no Cloudflare token or project-wide log access.
+export async function collectIndependent(scope,{googleToken,fetcher=fetch,clock=Date.now,timeoutMs=12000}={}){
+ if(typeof scope?.active!=="boolean")throw Error("explicit active state required");
+ if(!scope.active)return {};
+ if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>12000)throw Error("invalid request deadline");
+ const project=identifier(scope.project,/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/);
+ const location=identifier(scope.location,/^[a-z][a-z0-9-]{1,39}$/);
+ const job=identifier(scope.job,/^[A-Za-z0-9_-]{1,128}$/);
+ const logView=identifier(scope.logView,/^projects\/[a-z][a-z0-9-]{4,28}[a-z0-9]\/locations\/[a-z0-9-]+\/buckets\/[A-Za-z0-9_-]+\/views\/[A-Za-z0-9_-]+$/);
+ if(!logView.startsWith("projects/"+project+"/")||logView.endsWith("/_AllLogs")||logView.endsWith("/_Default"))throw Error("dedicated view required");
+ const u=new URL(scope.healthUrl);
+ if(u.protocol!=="https:"||u.username||u.password||u.port||u.pathname!=="/healthz"||u.search||u.hash||u.href!==scope.healthUrl)throw Error("invalid health URL");
+ const maxAge=scope.maxPublicationAgeSeconds;
+ if(!Number.isSafeInteger(maxAge)||maxAge<60||maxAge>86400)throw Error("invalid freshness limit");
+ const s={project,location,job,logView,healthUrl:u.href,maxAge};
+ const [scheduler,health]=await Promise.all([collectScheduler(s,googleToken,fetcher,clock,timeoutMs),collectHealth(s,fetcher,clock,timeoutMs)]);
+ return {scheduler,health};
 }
