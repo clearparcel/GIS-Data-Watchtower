@@ -59,3 +59,89 @@ Remaining review conditions:
 - The private dashboard already uses service-level IAP; confirm inherited IAP/Cloud Run IAM permissions, then separately test a parallel default service URL while the existing load-balancer URL remains intact. A signed-in authorized user must verify rendering and key links; an unauthenticated request and forged identity headers must not yield private content. Do not proxy private content through the public Worker. Prefer a fixed redirect to the verified IAP-protected service if retaining the old bookmark, rather than forwarding private sessions through Cloudflare.
 - Do not treat local automated tests or CodeQL as independent human security approval. Complete the full required CI matrix and independent review, and follow the repository versioned-release policy.
 - Preserve existing production networking until the security patch is deployed and both replacement routes, monitoring, rollback, and observed reliability/cost acceptance pass.
+
+
+## Optional aggregate monitoring (candidate, not live accepted)
+
+Bind EDGE_DIAGNOSTICS to a separate Analytics Engine dataset for the new
+public edge, in addition to the existing fixed-label REFRESH_DIAGNOSTICS
+binding. Keep canary and production datasets distinct. These optional writes
+are best-effort, not authorization, and never change an admission decision or
+an HTTP response. Do not enable request/header logging, tail or logpush.
+
+The new dataset has two fixed index categories:
+
+| index1 | blob1 | double fields |
+| --- | --- | --- |
+| admission-v1 | reserved | weight, committed minute units, committed day units, UTC minute number, UTC day number |
+| public-result-v1 | fixed outcome | application sample multiplier (1 or 32) |
+
+Only after a successful durable reservation transaction does admission telemetry
+record the weighted counters. A reservation can exist even if the origin call
+fails or the caller disconnects. The durable counter, not analytics, enforces
+the actual limits. Bucket numbers are the counter's UTC buckets, not the
+event delivery timestamp. No extra durable state, public diagnostic endpoint,
+identity data, fingerprints, IPs, URLs, queries, headers, response bodies or
+raw errors are added. There is no change to admission or identity thresholds.
+
+Response categories distinguish IP/global limits, missing admission,
+origin authorization failure, redirected/failed origin calls, and upstream
+HTTP classes including 304. Eligible requests that obtain an admission produce
+one result point; other eligible requests are sampled at 1/32, with multiplier
+32. Unknown routes, invalid methods and requests without a client address
+are excluded. A result point measures the response selected by the Worker,
+not completion of the response stream at the client. Use independent HTTP
+uptime probes and aggregate platform analytics for the full traffic picture.
+Application sampling and platform sampling/loss mean a missing point does not
+prove no failures. Sampling reduces additional telemetry costs but does not
+provide a hard cost ceiling under distributed abuse.
+
+Read-only Analytics Engine SQL examples (replace the illustrative dataset
+identifiers with the separately approved deployment dataset names):
+
+    SELECT double4 AS utc_minute, max(double2) AS observed_minute_units,
+           sum(double1 * _sample_interval) AS estimated_weight
+    FROM edge_dataset
+    WHERE timestamp > NOW() - INTERVAL '1' HOUR
+      AND index1 = 'admission-v1'
+    GROUP BY double4 ORDER BY double4 DESC LIMIT 65
+
+    SELECT double5 AS utc_day, max(double3) AS observed_day_units
+    FROM edge_dataset
+    WHERE timestamp > NOW() - INTERVAL '2' DAY
+      AND index1 = 'admission-v1'
+    GROUP BY double5 ORDER BY double5 DESC LIMIT 4
+
+    SELECT blob1, sum(double1 * _sample_interval) AS estimated_count
+    FROM edge_dataset
+    WHERE timestamp > NOW() - INTERVAL '15' MINUTE
+      AND index1 = 'public-result-v1'
+    GROUP BY blob1 LIMIT 16
+
+    SELECT blob2, max(timestamp) AS last_seen,
+           sum(_sample_interval) AS estimated_count
+    FROM refresh_dataset
+    WHERE timestamp > NOW() - INTERVAL '1' DAY
+      AND blob1 = 'object_rotation'
+    GROUP BY blob2 ORDER BY last_seen DESC LIMIT 16
+
+Use observed maximum counters as lower bounds, not estimated exact maxima;
+compare only the currently configured UTC windows and ceilings. Initial
+proposed warning levels are 80% of the selected production admission limits.
+A sampled estimate does not establish saturation or a precise denial rate.
+An absent or stale dataset is unknown, not zero. Account for ingestion lag and
+validate the query syntax and sampling behavior against an isolated deployment.
+The refresh query must use the last **accepted** (newly installed) rotation;
+a duplicate acknowledgement never resets that clock. Concurrent identical
+verified candidates now report only one new rotation even when both receive
+HTTP 204. Alert on missing new rotation after 40 minutes while the service
+is expected to be active; separately inspect authoritative Scheduler
+AttemptFinished results and independent health. Disabled canaries must not
+generate renewal-staleness alerts. A query error or incomplete data must not
+be interpreted as healthy. No automatic account-wide spending pause.
+
+Before production: independently review this change, confirm live fixed-label
+events and correct accounting on isolated signed refresh/admission, validate
+alert delivery and ingestion delay, measure actual incremental telemetry
+charges, and repeat applicable staging/CI checks. These examples are not
+a deployed alerting system or a claim of live monitoring acceptance.

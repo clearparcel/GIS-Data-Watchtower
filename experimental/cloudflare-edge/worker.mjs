@@ -25,6 +25,33 @@ export function refreshDiagnostic(env,stage,reason){
   try{env.REFRESH_DIAGNOSTICS?.writeDataPoint({indexes:["refresh-v1"],blobs:[stage,safe],doubles:[1]});}
   catch{/* Telemetry cannot authorize a request or prevent an otherwise valid renewal. */}
 }
+// Optional public aggregate telemetry. Only fixed labels and numeric counters
+// are emitted. Storage is authoritative; Analytics Engine can lose/sample
+// events. Rejected eligible traffic is sampled to limit extra write costs.
+const PUBLIC_RESULTS=new Set(["ip_limited","global_limited","admission_unavailable",
+  "origin_auth_denied","origin_redirect","origin_unavailable","upstream_2xx",
+  "upstream_304","upstream_4xx","upstream_5xx","upstream_other"]);
+const REJECT_SAMPLE=32;
+function publicResultDiagnostic(env,reason,admitted){
+  if(!PUBLIC_RESULTS.has(reason))return;
+  try{
+    const sink=env.EDGE_DIAGNOSTICS;
+    if(!sink)return;
+    if(!admitted&&Math.random()>=1/REJECT_SAMPLE)return;
+    sink.writeDataPoint({indexes:["public-result-v1"],blobs:[reason],
+      doubles:[admitted?1:REJECT_SAMPLE]});
+  }catch{/* Best-effort telemetry cannot change an HTTP result. */}
+}
+function admissionDiagnostic(env,weight,next){
+  // Called only after the reservation transaction completes successfully.
+  if(!WEIGHTS.has(weight)||!next||
+     !Number.isSafeInteger(next.minuteUnits)||next.minuteUnits<weight||next.minuteUnits>ORIGIN_BUDGET.minute||
+     !Number.isSafeInteger(next.dayUnits)||next.dayUnits<next.minuteUnits||next.dayUnits>ORIGIN_BUDGET.day||
+     !Number.isSafeInteger(next.minute)||next.minute<0||
+     !Number.isSafeInteger(next.day)||next.day!==Math.floor(next.minute/1440))return;
+  try{env.EDGE_DIAGNOSTICS?.writeDataPoint({indexes:["admission-v1"],blobs:["reserved"],
+    doubles:[weight,next.minuteUnits,next.dayUnits,next.minute,next.day]});}catch{/* Reservation still stands. */}
+}
 function diagnosticReason(error){
   return DIAG_REASONS.has(error?.diagnostic)?error.diagnostic:
     DIAG_REASONS.has(error?.message)?error.message:"internal_error";
@@ -297,19 +324,19 @@ export class OriginIdentity {
         // completed while key verification was awaiting I/O.
         const result=await this.state.storage.transaction(async tx=>{
           const now=Math.floor(Date.now()/1000),record=await tx.get(RECORD);
-          if(!currentRecord(value,this.env,now))return false;
+          if(!currentRecord(value,this.env,now))return "rejected";
           const previous=await readWatermark(tx,record);
           const kind=classifyRotation(stamp,previous,record,candidate,this.env,now);
-          if(kind==="rejected")return false;
-          if(kind==="duplicate")return true;
-          if(!freshIssuance(value,now))return false;
+          if(kind==="rejected"||kind==="duplicate")return kind;
+          if(!freshIssuance(value,now))return "rejected";
           await tx.put(WATERMARK,stamp);
           await tx.put(RECORD,value);
           await tx.setAlarm(usableUntil(value,this.env)*1000);
-          return true;
+          return "new";
         });
-        refreshDiagnostic(this.env,"object_rotation",result?"accepted":"superseded");
-        return output(result?204:409,result?null:"Superseded origin identity");
+        refreshDiagnostic(this.env,"object_rotation",result==="new"?"accepted":result==="duplicate"?"duplicate":"superseded");
+        const accepted=result==="new"||result==="duplicate";
+        return output(accepted?204:409,accepted?null:"Superseded origin identity");
       }catch{refreshDiagnostic(this.env,"object_rotation","unavailable");return output(503,"Refresh unavailable");}
       finally{this.verifying--;}
     }
@@ -320,10 +347,11 @@ export class OriginIdentity {
         const now=Math.floor(Date.now()/1000),record=await tx.get(RECORD);
         if(!currentRecord(record,this.env,now))return {missing:true};
         const decision=await reserve(tx,ADMISSION,weight,originLimits(this.env),now);
-        return decision.allowed?{record}:decision;
+        return decision.allowed?{record,next:decision.next}:decision;
       });
       if(result.missing)return output(503,"Origin identity unavailable");
       if(!result.record)return throttled(result);
+      admissionDiagnostic(this.env,weight,result.next);
       return new Response(JSON.stringify(result.record),{headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
     }
     return output(404,"Not found");
@@ -352,6 +380,11 @@ async function admittedToken(stub,env,weight){
 }
 export default {async fetch(request,env){
   const u=new URL(request.url),m=request.method;
+  let publicEligible=false,hasAdmission=false;
+  const finish=(response,reason)=>{
+    if(publicEligible)publicResultDiagnostic(env,reason,hasAdmission);
+    return response;
+  };
   try{
     const ip=request.headers.get("CF-Connecting-IP");
     if(!ip)return output(400,"Client address unavailable");
@@ -382,12 +415,14 @@ export default {async fetch(request,env){
     if(m!=="GET"&&m!=="HEAD")return output(405,"Method not allowed",{Allow:"GET, HEAD"});
     const target=publicTarget(request.url,env);
     if(!target)return output(404,"Not found");
-    if(!(await env.PUBLIC_LIMIT.limit({key:ip})).success)return output(429,"Too many requests",{"Retry-After":"60"});
+    publicEligible=true;
+    if(!(await env.PUBLIC_LIMIT.limit({key:ip})).success)return finish(output(429,"Too many requests",{"Retry-After":"60"}),"ip_limited");
     const stub=env.IDENTITY.get(env.IDENTITY.idFromName("origin"));
     // Every origin fetch, including HEAD and assets, consumes admission.
     // There is no per-isolate token memo that can bypass the shared budget.
     const admitted=await admittedToken(stub,env,originWeight(u.pathname));
-    if(admitted.retry)return throttled(admitted);
+    if(admitted.retry)return finish(throttled(admitted),"global_limited");
+    hasAdmission=true;
     const token=admitted.token;
     // Forward neither caller identity, cookies, forwarding headers, nor request body.
     const headers=new Headers({"Authorization":"Bearer "+token,"Accept-Encoding":"identity"});
@@ -396,8 +431,8 @@ export default {async fetch(request,env){
       if(value&&value.length<=1024)headers.set(name,value);
     }
     const upstream=await fetch(target,{method:m,headers,redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(25000)});
-    if(upstream.status===401||upstream.status===403){await upstream.body?.cancel();return output(503,"Origin unavailable");}
-    if(upstream.status>=300&&upstream.status<400&&upstream.status!==304){await upstream.body?.cancel();return output(502,"Unexpected origin response");}
+    if(upstream.status===401||upstream.status===403){await upstream.body?.cancel();return finish(output(503,"Origin unavailable"),"origin_auth_denied");}
+    if(upstream.status>=300&&upstream.status<400&&upstream.status!==304){await upstream.body?.cancel();return finish(output(502,"Unexpected origin response"),"origin_redirect");}
     const outgoing=new Headers();
     for(const name of RESPONSE_HEADERS){const value=upstream.headers.get(name);if(value!==null)outgoing.set(name,value);}
     outgoing.set("X-Content-Type-Options","nosniff");
@@ -405,6 +440,9 @@ export default {async fetch(request,env){
     // Keep dynamic responses fresh; only the application's immutable brand assets may cache.
     if(!u.pathname.startsWith("/assets/")||!upstream.ok)outgoing.set("Cache-Control","no-store");
     outgoing.set("X-Robots-Tag","noindex, nofollow"); // canary only; review before production
-    return new Response(m==="HEAD"||upstream.status===304||upstream.status===204?null:upstream.body,{status:upstream.status,headers:outgoing});
-  }catch{return output(503,"Origin unavailable");}
+    const status=upstream.status;
+    const reason=status===304?"upstream_304":status>=200&&status<300?"upstream_2xx":
+      status>=400&&status<500?"upstream_4xx":status>=500&&status<600?"upstream_5xx":"upstream_other";
+    return finish(new Response(m==="HEAD"||status===304||status===204?null:upstream.body,{status,headers:outgoing}),reason);
+  }catch{return finish(output(503,"Origin unavailable"),hasAdmission?"origin_unavailable":"admission_unavailable");}
 }};

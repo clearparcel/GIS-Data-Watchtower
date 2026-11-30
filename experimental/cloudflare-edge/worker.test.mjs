@@ -404,3 +404,106 @@ test("otherwise valid unseen older token cannot bootstrap an empty identity obje
   await assert.rejects(verifyGoogleToken(token,env,{now:t,fetcher}),/invalid_time/);
  }finally{globalThis.fetch=old;}
 });
+
+
+test("admission telemetry reports only committed weighted counters and UTC buckets",async()=>{
+ const oldNow=Date.now,t=1800000030,minute=Math.floor(t/60),day=Math.floor(t/86400),points=[];
+ const record={token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,iat:t-5,exp:t+1800};
+ const e={...env,ORIGIN_MINUTE_UNITS:"8",ORIGIN_DAY_UNITS:"10",EDGE_DIAGNOSTICS:{writeDataPoint:p=>points.push(p)}};
+ const f=memoryStorage([["origin-identity",record]]);
+ const relay=new OriginIdentity({storage:f.storage},e);
+ try{
+  Date.now=()=>t*1000;
+  const weighted=new Request("https://relay.internal/admit",{method:"POST",headers:{"X-Origin-Weight":"8"}});
+  assert.equal((await relay.fetch(weighted)).status,200);
+  assert.equal((await relay.fetch(admit())).status,429);
+  assert.deepEqual(points,[{indexes:["admission-v1"],blobs:["reserved"],doubles:[8,8,8,minute,day]}]);
+  Date.now=()=>(t+60)*1000;
+  assert.equal((await relay.fetch(admit())).status,200);
+  assert.deepEqual(points[1],{indexes:["admission-v1"],blobs:["reserved"],doubles:[1,1,9,minute+1,day]});
+  f.stored.delete("origin-identity");
+  assert.equal((await relay.fetch(admit())).status,503);
+  assert.equal(points.length,2);
+ }finally{Date.now=oldNow;}
+});
+
+test("admission telemetry does not run on transaction failure and cannot change committed admission",async()=>{
+ const t=Math.floor(Date.now()/1000),points=[];
+ const record={token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,iat:t-5,exp:t+1800};
+ const f=memoryStorage([["origin-identity",record]]);
+ const e={...env,EDGE_DIAGNOSTICS:{writeDataPoint:p=>points.push(p)}};
+ const broken=new OriginIdentity({storage:{transaction:async fn=>{
+  await fn({get:async key=>key==="origin-identity"?record:undefined,put:async()=>{}});
+  throw Error("fixture commit failure");
+ }}},e);
+ await assert.rejects(broken.fetch(admit()),/fixture commit failure/);
+ assert.equal(points.length,0);
+ const relay=new OriginIdentity({storage:f.storage},{...env,EDGE_DIAGNOSTICS:{writeDataPoint(){throw Error("fixture sink failure");}}});
+ assert.equal((await relay.fetch(admit())).status,200);
+ assert.equal(f.stored.get("origin-admission-v1").dayUnits,1);
+});
+
+
+test("public result telemetry distinguishes bounded admission outcomes and samples pre-admission rejections",async()=>{
+ const oldFetch=globalThis.fetch,oldRandom=Math.random,t=Math.floor(Date.now()/1000),points=[];
+ let allowed=true,mode="admitted",status=200,contacts=0;
+ const record={token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,iat:t-5,exp:t+1800};
+ const e={...env,EDGE_DIAGNOSTICS:{writeDataPoint:p=>points.push(p)},
+  PUBLIC_LIMIT:{limit:async()=>({success:allowed})},
+  IDENTITY:{idFromName:()=>1,get:()=>({fetch:async()=>{
+   if(mode==="limited")return new Response(null,{status:429,headers:{"Retry-After":"60"}});
+   if(mode==="unavailable")return new Response(null,{status:503});
+   return Response.json(record);
+  }})}};
+ const send=(path="/county?slug=fixture-county",method="GET")=>worker.fetch(new Request("https://edge.example.invalid"+path,{method,headers:{"CF-Connecting-IP":"192.0.2.1"}}),e);
+ const expectPoint=(reason,multiplier)=>assert.deepEqual(points.at(-1),{indexes:["public-result-v1"],blobs:[reason],doubles:[multiplier]});
+ try{
+  Math.random=()=>0;
+  globalThis.fetch=async()=>{contacts++;if(status===0)throw Error("fixture-error");return new Response(null,{status});};
+  assert.equal((await send("/private")).status,404);
+  assert.equal((await send("/","POST")).status,405);
+  assert.equal(points.length,0);assert.equal(contacts,0);
+  allowed=false;
+  assert.equal((await send()).status,429);expectPoint("ip_limited",32);
+  Math.random=()=>0.99;
+  assert.equal((await send()).status,429);assert.equal(points.length,1);
+  Math.random=()=>0;allowed=true;mode="limited";
+  assert.equal((await send()).status,429);expectPoint("global_limited",32);
+  mode="unavailable";
+  assert.equal((await send()).status,503);expectPoint("admission_unavailable",32);
+  assert.equal(contacts,0);
+  mode="admitted";Math.random=()=>0.99;
+  for(const [upstream,edge,reason] of [[200,200,"upstream_2xx"],[204,204,"upstream_2xx"],
+    [304,304,"upstream_304"],[401,503,"origin_auth_denied"],[403,503,"origin_auth_denied"],
+    [302,502,"origin_redirect"],[404,404,"upstream_4xx"],[429,429,"upstream_4xx"],
+    [500,500,"upstream_5xx"],[0,503,"origin_unavailable"]]){
+   status=upstream;assert.equal((await send()).status,edge);expectPoint(reason,1);
+  }
+  assert.equal(points.length,13);
+  for(const value of ["fixture-county","fixture-error","192.0.2.1","edge.example.invalid"])assert.equal(JSON.stringify(points).includes(value),false);
+  e.EDGE_DIAGNOSTICS={writeDataPoint(){throw Error("fixture sink failure");}};
+  status=200;assert.equal((await send()).status,200);
+  delete e.EDGE_DIAGNOSTICS;assert.equal((await send()).status,200);
+ }finally{globalThis.fetch=oldFetch;Math.random=oldRandom;}
+});
+
+
+test("simultaneous identical verified refreshes count only one new rotation", {timeout:3000},async()=>{
+ const old=globalThis.fetch,t=Math.floor(Date.now()/1000),points=[];
+ const token=await jwt({iat:t-5,exp:t+3500});
+ const e={...env,REFRESH_DIAGNOSTICS:{writeDataPoint:p=>points.push(p)}};
+ const f=memoryStorage(),relay=new OriginIdentity({storage:f.storage},e);
+ let arrivals=0,release;
+ const barrier=new Promise(resolve=>{release=resolve;});
+ const rotate=()=>relay.fetch(new Request("https://relay.internal/rotate",{method:"POST",headers:{Authorization:"Bearer "+token}}));
+ try{
+  globalThis.fetch=async()=>{if(++arrivals===2)release();await barrier;return Response.json({keys:[jwk]});};
+  const results=await Promise.all([rotate(),rotate()]);
+  assert.deepEqual(results.map(r=>r.status),[204,204]);
+  assert.equal(arrivals,2);
+  const outcomes=points.filter(p=>p.blobs[0]==="object_rotation").map(p=>p.blobs[1]).sort();
+  assert.deepEqual(outcomes,["accepted","duplicate"]);
+  assert.equal(f.stored.get("origin-identity").token,token);
+  assert.equal(f.alarm(),(t+3500-120)*1000);
+ }finally{globalThis.fetch=old;}
+});
