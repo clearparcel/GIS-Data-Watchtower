@@ -507,3 +507,63 @@ test("simultaneous identical verified refreshes count only one new rotation", {t
   assert.equal(f.alarm(),(t+3500-120)*1000);
  }finally{globalThis.fetch=old;}
 });
+
+
+test("committed telemetry counters reset on UTC midnight and emit once on transaction retry",async()=>{
+ const oldNow=Date.now,day=21000,t=(day+1)*86400-1,points=[];
+ const record={token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,iat:t-5,exp:t+1800};
+ const e={...env,ORIGIN_MINUTE_UNITS:"8",ORIGIN_DAY_UNITS:"10",EDGE_DIAGNOSTICS:{writeDataPoint:p=>points.push(p)}};
+ const stored=new Map([["origin-identity",record]]);
+ let callbacks=0;
+ const storage={transaction:async fn=>{
+  const makeTx=()=>{
+   const draft=new Map(stored);
+   return {draft,tx:{get:async key=>draft.get(key),put:async(key,value)=>draft.set(key,value)}};
+  };
+  const discarded=makeTx();callbacks++;
+  await fn(discarded.tx);
+  const committed=makeTx();callbacks++;
+  const result=await fn(committed.tx);
+  for(const [key,value] of committed.draft)stored.set(key,value);
+  return result;
+ }};
+ const relay=new OriginIdentity({storage},e);
+ const weighted=new Request("https://relay.internal/admit",{method:"POST",headers:{"X-Origin-Weight":"8"}});
+ try{
+  Date.now=()=>t*1000;
+  assert.equal((await relay.fetch(weighted)).status,200);
+  assert.deepEqual(points,[{indexes:["admission-v1"],blobs:["reserved"],doubles:[8,8,8,(day+1)*1440-1,day]}]);
+  Date.now=()=>(t+1)*1000;
+  assert.equal((await relay.fetch(admit())).status,200);
+  assert.deepEqual(points[1],{indexes:["admission-v1"],blobs:["reserved"],doubles:[1,1,1,(day+1)*1440,day+1]});
+  assert.equal(points.length,2);
+  assert.equal(callbacks,4);
+  assert.equal(stored.get("origin-admission-v1").dayUnits,1);
+ }finally{Date.now=oldNow;}
+});
+
+test("committed admission followed by internal response failure stays counted without an origin fetch",async()=>{
+ const oldRandom=Math.random,oldFetch=globalThis.fetch,t=Math.floor(Date.now()/1000),points=[];
+ const record={token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,iat:t-5,exp:t+1800};
+ const e={...env,EDGE_DIAGNOSTICS:{writeDataPoint:p=>points.push(p)},
+  PUBLIC_LIMIT:{limit:async()=>({success:true})}};
+ const f=memoryStorage([["origin-identity",record]]);
+ const relay=new OriginIdentity({storage:f.storage},e);
+ e.IDENTITY={idFromName:()=>1,get:()=>({fetch:async(url,opts)=>{
+   const reserved=await relay.fetch(new Request(url,opts));
+   assert.equal(reserved.status,200);
+   throw Error("fixture transport failure after commit");
+ }})};
+ let originCalls=0;
+ try{
+  Math.random=()=>0;
+  globalThis.fetch=async()=>{originCalls++;return new Response(null,{status:200});};
+  const response=await worker.fetch(new Request("https://edge.example.invalid/healthz",{headers:{"CF-Connecting-IP":"192.0.2.1"}}),e);
+  assert.equal(response.status,503);
+  assert.equal(originCalls,0);
+  assert.equal(f.stored.get("origin-admission-v1").dayUnits,1);
+  assert.equal(points.length,2);
+  assert.equal(points[0].indexes[0],"admission-v1");
+  assert.deepEqual(points[1],{indexes:["public-result-v1"],blobs:["admission_unavailable"],doubles:[32]});
+ }finally{Math.random=oldRandom;globalThis.fetch=oldFetch;}
+});

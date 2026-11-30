@@ -86,7 +86,11 @@ raw errors are added. There is no change to admission or identity thresholds.
 
 Response categories distinguish IP/global limits, missing admission,
 origin authorization failure, redirected/failed origin calls, and upstream
-HTTP classes including 304. Eligible requests that obtain an admission produce
+HTTP classes including 304. A durable reservation can succeed but its internal
+response can fail in transit, or its credential can become unusable before
+the Worker consumes it. In that case the committed reservation remains in
+admission telemetry while the Worker reports a sampled admission_unavailable
+outcome. Do not expect the two event families to reconcile exactly. Eligible requests that obtain an admission produce
 one result point; other eligible requests are sampled at 1/32, with multiplier
 32. Unknown routes, invalid methods and requests without a client address
 are excluded. A result point measures the response selected by the Worker,
@@ -122,8 +126,15 @@ identifiers with the separately approved deployment dataset names):
            sum(_sample_interval) AS estimated_count
     FROM refresh_dataset
     WHERE timestamp > NOW() - INTERVAL '1' DAY
-      AND blob1 = 'object_rotation'
+      AND index1 = 'refresh-v1' AND blob1 = 'object_rotation'
     GROUP BY blob2 ORDER BY last_seen DESC LIMIT 16
+
+    SELECT blob2, max(timestamp) AS last_new_rotation
+    FROM refresh_dataset
+    WHERE timestamp > NOW() - INTERVAL '1' DAY
+      AND index1 = 'refresh-v1' AND blob1 = 'object_rotation'
+      AND blob2 = 'accepted'
+    GROUP BY blob2 LIMIT 1
 
 Use observed maximum counters as lower bounds, not estimated exact maxima;
 compare only the currently configured UTC windows and ceilings. Initial
@@ -131,8 +142,10 @@ proposed warning levels are 80% of the selected production admission limits.
 A sampled estimate does not establish saturation or a precise denial rate.
 An absent or stale dataset is unknown, not zero. Account for ingestion lag and
 validate the query syntax and sampling behavior against an isolated deployment.
-The refresh query must use the last **accepted** (newly installed) rotation;
-a duplicate acknowledgement never resets that clock. Concurrent identical
+Use the last, accepted-only query as the sole freshness input. The grouped
+outcome query is for diagnosis, never the freshness clock. Zero returned rows
+or an unavailable result mean no confirmed fresh rotation, not a healthy
+deployment. A duplicate acknowledgement never resets that clock. Concurrent identical
 verified candidates now report only one new rotation even when both receive
 HTTP 204. Alert on missing new rotation after 40 minutes while the service
 is expected to be active; separately inspect authoritative Scheduler
