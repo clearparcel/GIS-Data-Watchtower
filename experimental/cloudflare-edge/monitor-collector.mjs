@@ -31,21 +31,41 @@ function time(value){
 function stamp(clock){
   const n=clock();if(!Number.isSafeInteger(n)||n<0)throw Error("invalid clock");return new Date(n).toISOString();
 }
-async function body(response){
+function abortable(promise,signal){
+  return new Promise((resolve,reject)=>{
+    const abort=()=>reject(Error("request deadline"));
+    const clean=()=>signal.removeEventListener("abort",abort);
+    signal.addEventListener("abort",abort,{once:true});
+    Promise.resolve(promise).then(v=>{clean();resolve(v);},e=>{clean();reject(e);});
+    if(signal.aborted){clean();abort();}
+  });
+}
+function cancel(stream){try{stream?.cancel().catch(()=>{});}catch{}}
+async function body(response,signal){
   if(!response.body)throw Error("missing body");
   const reader=response.body.getReader(),chunks=[];let count=0;
   try{
-    while(true){const {done,value}=await reader.read();if(done)break;
-      count+=value.byteLength;if(count>MAX_BYTES){await reader.cancel();throw Error("response bound");}
+    while(true){const {done,value}=await abortable(reader.read(),signal);if(done)break;
+      count+=value.byteLength;if(count>MAX_BYTES)throw Error("response bound");
       chunks.push(value);
     }
-  }finally{reader.releaseLock();}
+  }catch(e){cancel(reader);throw e;}finally{reader.releaseLock();}
   const bytes=new Uint8Array(count);let at=0;
   for(const part of chunks){bytes.set(part,at);at+=part.byteLength;}
   return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
 }
-async function request(fetcher,url,options){
-  return fetcher(url,{...options,redirect:"error",cache:"no-store",signal:AbortSignal.timeout(12000)});
+async function request(fetcher,url,options,timeoutMs){
+  const controller=new AbortController(),signal=controller.signal;
+  const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try{
+    const pending=Promise.resolve(fetcher(url,{...options,redirect:"error",cache:"no-store",signal}));
+    // A nonconforming transport that returns late must not retain its body.
+    pending.then(r=>{if(signal.aborted)cancel(r?.body);},()=>{});
+    const response=await abortable(pending,signal);
+    if(response.status!==200){cancel(response.body);return {status:response.status,data:null};}
+    try{return {status:200,data:await body(response,signal)};}
+    catch(e){if(signal.aborted)throw e;return {status:200,data:null};}
+  }finally{clearTimeout(timer);}
 }
 function queries(s){
   const a=" FROM "+s.edge+" WHERE timestamp > NOW() - INTERVAL ";
@@ -70,12 +90,12 @@ function projectedValue(key,field,value){
   }else if(Number.isSafeInteger(value)&&value>=0)return value;
   throw Error("invalid projected value");
 }
-async function collectQuery(s,key,sql,cf,fetcher,clock){
+async function collectQuery(s,key,sql,cf,fetcher,clock,timeoutMs){
   try{
     const response=await request(fetcher,"https://api.cloudflare.com/client/v4/accounts/"+s.account+"/analytics_engine/sql",
-      {method:"POST",headers:{"Authorization":"Bearer "+token(cf),"Content-Type":"text/plain"},body:sql});
-    if(response.status!==200){await response.body?.cancel();throw Error("query failed");}
-    const r=await body(response),limit={minute:65,day:4,results:16,rotation:2}[key];
+      {method:"POST",headers:{"Authorization":"Bearer "+token(cf),"Content-Type":"text/plain"},body:sql},timeoutMs);
+    if(response.status!==200)throw Error("query failed");
+    const r=response.data,limit={minute:65,day:4,results:16,rotation:2}[key];
     if(!Array.isArray(r?.data)||r.rows!==r.data.length||r.rows>=limit)throw Error("incomplete data");
     // Project exact expected fields. Do not persist unrecognized metadata.
     const data=r.data.map(row=>{
@@ -87,15 +107,15 @@ async function collectQuery(s,key,sql,cf,fetcher,clock){
     return {ok:true,read_at:stamp(clock),rows:data.length,data};
   }catch{return {ok:false};}
 }
-async function collectScheduler(s,google,fetcher,clock){
+async function collectScheduler(s,google,fetcher,clock,timeoutMs){
   try{
     const start=new Date(clock()-3600000).toISOString();
     const scope="resource.type = \"cloud_scheduler_job\" AND resource.labels.project_id = \""+s.project+"\" AND resource.labels.location = \""+s.location+"\" AND resource.labels.job_id = \""+s.job+"\" AND jsonPayload.@type = \""+ATTEMPT+"\" AND timestamp >= \""+start+"\"";
     const response=await request(fetcher,"https://logging.googleapis.com/v2/entries:list",{method:"POST",
       headers:{"Authorization":"Bearer "+token(google),"Content-Type":"application/json"},
-      body:JSON.stringify({resourceNames:["projects/"+s.project],filter:scope,orderBy:"timestamp desc",pageSize:20})});
-    if(response.status!==200){await response.body?.cancel();throw Error("log query failed");}
-    const r=await body(response),entries=r.entries??[];
+      body:JSON.stringify({resourceNames:["projects/"+s.project],filter:scope,orderBy:"timestamp desc",pageSize:20})},timeoutMs);
+    if(response.status!==200||!response.data||typeof response.data!=="object"||Array.isArray(response.data))throw Error("log query failed");
+    const r=response.data,entries=r.entries??[];
     if(r.nextPageToken||!Array.isArray(entries)||entries.length>=20)throw Error("log query incomplete");
     const data=entries.map(e=>{
       const labels=e.resource?.labels,p=e.jsonPayload;
@@ -111,14 +131,14 @@ async function collectScheduler(s,google,fetcher,clock){
     return {ok:true,read_at:stamp(clock),data};
   }catch{return {ok:false};}
 }
-async function collectHealth(s,fetcher,clock){
+async function collectHealth(s,fetcher,clock,timeoutMs){
   try{
-    const response=await request(fetcher,s.healthUrl,{method:"GET",headers:{"Accept":"application/json"}});
+    const response=await request(fetcher,s.healthUrl,{method:"GET",headers:{"Accept":"application/json"}},timeoutMs);
     const checked_at=stamp(clock);
-    if(response.status!==200){await response.body?.cancel();return {checked_at,status:response.status,body_ok:false};}
+    if(response.status!==200)return {checked_at,status:response.status,body_ok:false};
     let valid=false;
     try{
-      const h=await body(response),at=Date.parse(checked_at);
+      const h=response.data,at=Date.parse(checked_at);
       // Publication timestamps from the app carry +00:00 (microseconds possible).
       const published=time(typeof h.public_published_at==="string"?h.public_published_at.replace(/\+00:00$/,"Z"):null);
       const age=h.age_seconds;
@@ -128,10 +148,11 @@ async function collectHealth(s,fetcher,clock){
     return {checked_at,status:200,body_ok:valid};
   }catch{return null;}
 }
-export async function collect(scope,{cfToken,googleToken,fetcher=fetch,clock=Date.now}={}){
+export async function collect(scope,{cfToken,googleToken,fetcher=fetch,clock=Date.now,timeoutMs=12000}={}){
   const s=checkedScope(scope);
   if(!s.active)return {active:false};
+  if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>12000)throw Error("invalid request deadline");
   const q=queries(s),keys=Object.keys(q);
-  const result=await Promise.all([...keys.map(k=>collectQuery(s,k,q[k],cfToken,fetcher,clock)),collectScheduler(s,googleToken,fetcher,clock),collectHealth(s,fetcher,clock)]);
+  const result=await Promise.all([...keys.map(k=>collectQuery(s,k,q[k],cfToken,fetcher,clock,timeoutMs)),collectScheduler(s,googleToken,fetcher,clock,timeoutMs),collectHealth(s,fetcher,clock,timeoutMs)]);
   return {active:true,queries:Object.fromEntries(keys.map((k,i)=>[k,result[i]])),scheduler:result[4],health:result[5]};
 }

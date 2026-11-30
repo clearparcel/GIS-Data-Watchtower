@@ -106,3 +106,20 @@ test("disabled and stale queues do not send; ledger is scope-bound and rejects u
   db.exec("CREATE TABLE unrelated (id INTEGER)");db.close();
   assert.throws(()=>new TestLedger(other,"test-bounds"),/schema/);
 }));
+
+
+test("operator can discard an expired queued batch without dropping later work",async()=>isolated(async path=>{
+  const l=new TestLedger(path,"test-stale-discard");
+  try{
+    l.enqueue(snapshot(0),{now:iso(0)});
+    l.enqueue(snapshot(1442,200),{now:iso(1442)});
+    const old=l.list()[0].id,newer=l.list()[1].id;
+    assert.equal(l.claim(iso(1443),{confirmTest:true}).status,"stale_held");
+    assert.throws(()=>l.discardStale(old,{now:iso(1443)}));
+    assert.throws(()=>l.discardStale(newer,{now:iso(1443),confirmOperator:true}),/not an expired/);
+    assert.equal(l.discardStale(old,{now:iso(1443),confirmOperator:true}).status,"discarded");
+    const c=l.claim(iso(1443),{confirmTest:true});assert.equal(c.status,"claimed");assert.equal(c.id,newer);
+    l.settle(c.id,c.claim,{confirmed:true,now:iso(1443)});
+    assert.deepEqual(l.list().map(b=>b.status),["discarded","sent"]);
+  }finally{l.close();}
+}));

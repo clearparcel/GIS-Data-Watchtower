@@ -234,7 +234,7 @@ The one-shot collector uses four previously validated Analytics Engine
 queries, one exact-scope Google Cloud Logging entries:list request, and
 one independent public HTTPS /healthz probe. The analytics and Logging
 POSTs are read-only query APIs. The probe carries no credentials. Each
-request rejects redirects, has a 12-second timeout and a 256 KiB response
+request rejects redirects, has a 12-second deadline covering headers and body consumption, and a 256 KiB response
 bound. Failed or malformed evidence is unavailable, not zero. The Logging
 adapter requires exact project, location, job ID, AttemptFinished type and
 job resource name; rejects pagination/ambiguous HTTP evidence; and projects
@@ -280,7 +280,7 @@ restarts until explicitly reconciled by an operator who has first
 confirmed the sender stopped and checked the actual outcome. Confirmed
 non-delivery is discarded, not automatically retried. Operator
 acknowledgement requires a separate confirmed action. Inactive deployment
-holds queued work. Batches older than 24 hours are held; the test ledger
+holds queued work. Batches older than 24 hours are held; an operator may explicitly discard a stale queued batch with discardStale after reconciliation, preserving its record. The test ledger
 is bounded to 1000 batches, with explicit archive/reconciliation needed
 before further use. Do not delete or replace a ledger to bypass a hold.
 

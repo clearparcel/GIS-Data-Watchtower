@@ -110,6 +110,16 @@ export class TestLedger{
       return {status,id};
     });
   }
+  discardStale(id,{confirmOperator=false,now}={}){
+    if(confirmOperator!==true)throw Error("explicit stale-batch discard required");
+    const t=instant(now);
+    return this.tx(()=>{
+      const b=this.db.prepare("SELECT * FROM batches WHERE id=?").get(id);
+      if(!b||b.status!=="queued"||t-b.created_ms<=MAX_AGE)throw Error("not an expired queued batch");
+      this.db.prepare("UPDATE batches SET status='discarded',resolved_ms=? WHERE id=?").run(t,id);
+      return {status:"discarded",id};
+    });
+  }
   acknowledge(id,{confirmOperator=false,now}={}){
     if(confirmOperator!==true)throw Error("explicit acknowledgement required");
     const t=instant(now);

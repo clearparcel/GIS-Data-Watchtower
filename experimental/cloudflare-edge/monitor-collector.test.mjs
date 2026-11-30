@@ -92,3 +92,18 @@ test("collected evidence can flow into a separate durable test outbox without cr
     assert.ok(!JSON.stringify(ledger.list()).includes("cf-fixture"));
   }finally{ledger.close();await rm(dir,{recursive:true,force:true});}
 });
+
+
+test("the full response deadline cancels a stalled body and bounds stalled headers", {timeout:2000},async()=>{
+  let cancelled=0;
+  const stalled=new Response(new ReadableStream({start(c){c.enqueue(new Uint8Array([123]));},cancel(){cancelled++;}}));
+  const base=mock({minute:stalled});
+  const s=await collect(scope,{cfToken:"cf-fixture",googleToken:"google-fixture",clock,timeoutMs:40,fetcher:base.fetcher});
+  assert.deepEqual(s.queries.minute,{ok:false});
+  assert.equal(cancelled,1);
+  assert.equal(s.health.body_ok,true);
+  const f=mock();
+  const h=await collect(scope,{cfToken:"cf-fixture",googleToken:"google-fixture",clock,timeoutMs:40,
+    fetcher:(url,opts)=>url===scope.healthUrl?new Promise(()=>{}):f.fetcher(url,opts)});
+  assert.equal(h.health,null);assert.equal(h.queries.minute.ok,true);
+});
