@@ -33,6 +33,8 @@ function timeError(diagnostic){
   const error=Error("invalid_time");error.diagnostic=diagnostic;return error;
 }
 const TOKEN_MARGIN = 120;
+const NEW_IDENTITY_MAX_ISSUANCE_AGE = 600;
+function freshIssuance(claims,now){return claims.iat>=now-NEW_IDENTITY_MAX_ISSUANCE_AGE;}
 // A deployment can shorten the signed credential's useful lifetime but cannot
 // extend it beyond the reviewed ceiling or Google expiration safety margin.
 const MAX_IDENTITY_AGE = 3600;
@@ -158,7 +160,7 @@ function bytes(s) {
   return Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")), c=>c.charCodeAt(0));
 }
 function decode(s){return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes(s)));}
-function parseIdentityCandidate(token,env,now){
+function parseIdentityCandidate(token,env,now,{allowOlderRetryCandidate=false}={}){
   if(typeof token!=="string"||token.length>MAX_TOKEN)throw Error("invalid_token");
   const segments=token.split(".");
   if(segments.length!==3)throw Error("invalid_token");
@@ -170,19 +172,20 @@ function parseIdentityCandidate(token,env,now){
   if(claims.aud!==origin(env))throw Error("audience_mismatch");
   if(typeof env.INVOKER_SUB!=="string"||!/^[0-9]{10,32}$/.test(env.INVOKER_SUB)||claims.sub!==env.INVOKER_SUB)throw Error("subject_mismatch");
   if(claims.email!==undefined&&(claims.email!==env.INVOKER_EMAIL||claims.email_verified!==true))throw Error("email_mismatch");
-  // Preserve all prior rejection thresholds. Distinguish them only for
-  // credential-free diagnostics; external failure responses stay generic.
+  // New identities retain the ten-minute issuance threshold. An older
+  // candidate may reach signature verification only to test exact retry
+  // eligibility against durable state. It cannot install a new identity.
   if(!Number.isInteger(claims.iat)||!Number.isInteger(claims.exp))throw timeError("invalid_time");
   if(claims.iat>now+60)throw timeError("issuance_in_future");
-  if(claims.iat<now-600)throw timeError("issuance_too_old");
+  if(!allowOlderRetryCandidate&&!freshIssuance(claims,now))throw timeError("issuance_too_old");
   if(claims.exp<=now+TOKEN_MARGIN)throw timeError("insufficient_lifetime");
   if(claims.exp-claims.iat>3700||claims.exp<=claims.iat)throw timeError("lifetime_invalid");
   if(usableUntil(claims,env)<=now)throw timeError("identity_age_exceeded");
   if(claims.nbf!==undefined&&(!Number.isInteger(claims.nbf)||claims.nbf>now+60))throw timeError("not_yet_valid");
   return {segments,header,claims};
 }
-export async function verifyGoogleToken(token,env,{now=Math.floor(Date.now()/1000),fetcher=fetch,useCache=false}={}){
-  const {segments,header,claims}=parseIdentityCandidate(token,env,now);
+export async function verifyGoogleToken(token,env,{now=Math.floor(Date.now()/1000),fetcher=fetch,useCache=false,allowOlderRetryCandidate=false}={}){
+  const {segments,header,claims}=parseIdentityCandidate(token,env,now,{allowOlderRetryCandidate});
   // No token or attacker-controlled URL is sent to the certificate service.
   let jwks;
   // Cache only parsed public key material, never credentials, fetch promises,
@@ -260,7 +263,7 @@ export class OriginIdentity {
       const candidate=request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9_.-]+)$/)?.[1];
       let claims,stamp;
       try{
-        claims=parseIdentityCandidate(candidate,this.env,Math.floor(Date.now()/1000)).claims;
+        claims=parseIdentityCandidate(candidate,this.env,Math.floor(Date.now()/1000),{allowOlderRetryCandidate:true}).claims;
         stamp=await rotationStamp({...claims,token:candidate});
       }catch(error){refreshDiagnostic(this.env,"object_prefilter",diagnosticReason(error));return output(401,"Invalid origin identity");}
       // The outer Worker already verifies the signature, but the object must
@@ -273,6 +276,10 @@ export class OriginIdentity {
           const previous=await readWatermark(tx,record);
           const kind=classifyRotation(stamp,previous,record,candidate,this.env,now);
           if(kind==="rejected")return {kind};
+          // This is the only age exception: a byte-identical, currently
+          // usable credential already verified and committed. Never install
+          // a previously unseen older candidate, even if its signature is valid.
+          if(kind==="new"&&!freshIssuance(claims,now))return {kind:"stale_new"};
           // Exact, still-valid, previously verified tokens are idempotent.
           // They cannot use up the separate allowance for new identities.
           const budget=kind==="duplicate"?REPLAY_BUDGET:REFRESH_BUDGET;
@@ -280,6 +287,7 @@ export class OriginIdentity {
           return {kind,decision:await reserve(tx,key,1,budget,now)};
         });
         if(pre.kind==="rejected"){refreshDiagnostic(this.env,"object_rotation","superseded");return output(409,"Superseded origin identity");}
+        if(pre.kind==="stale_new"){refreshDiagnostic(this.env,"object_rotation","issuance_too_old");return output(401,"Invalid origin identity");}
         if(!pre.decision.allowed){refreshDiagnostic(this.env,"object_rotation","rate_limited");return throttled(pre.decision);}
         if(pre.kind==="duplicate"){refreshDiagnostic(this.env,"object_rotation","duplicate");return output(204);}
         let value;
@@ -294,6 +302,7 @@ export class OriginIdentity {
           const kind=classifyRotation(stamp,previous,record,candidate,this.env,now);
           if(kind==="rejected")return false;
           if(kind==="duplicate")return true;
+          if(!freshIssuance(value,now))return false;
           await tx.put(WATERMARK,stamp);
           await tx.put(RECORD,value);
           await tx.setAlarm(usableUntil(value,this.env)*1000);
@@ -353,11 +362,11 @@ export default {async fetch(request,env){
       if(!(await env.REFRESH_LIMIT.limit({key:ip})).success)return output(429,"Too many requests",{"Retry-After":"60"});
       // Reject obviously invalid claims before contacting the shared identity object.
       // The Durable Object still verifies the signature; this is only a cheap prefilter.
-      try{parseIdentityCandidate(auth.slice(7),env,Math.floor(Date.now()/1000));}
+      try{parseIdentityCandidate(auth.slice(7),env,Math.floor(Date.now()/1000),{allowOlderRetryCandidate:true});}
       catch(error){refreshDiagnostic(env,"edge_prefilter",diagnosticReason(error));return output(401,"Invalid origin identity");}
       // Verify before spending shared-object capacity. The object also checks
       // the signature and maintains a separate persistent refresh budget.
-      try{await verifyGoogleToken(auth.slice(7),env,{useCache:true});}
+      try{await verifyGoogleToken(auth.slice(7),env,{useCache:true,allowOlderRetryCandidate:true});}
       catch(error){refreshDiagnostic(env,"edge_signature",diagnosticReason(error));return output(401,"Invalid origin identity");}
       const stub=env.IDENTITY.get(env.IDENTITY.idFromName("origin"));
       const r=await stub.fetch("https://relay.internal/rotate",{method:"POST",headers:{"Authorization":auth}});
