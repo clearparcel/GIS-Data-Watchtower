@@ -16,6 +16,13 @@ function utc(value){
   return t;
 }
 function bounded(n,min,max){return Number.isSafeInteger(n)&&n>=min&&n<=max;}
+function dense(items){
+  for(let i=0;i<items.length;i++)if(!Object.hasOwn(items,i))return false;
+  return true;
+}
+export function validateMonitorLimits(minuteLimit=300,dayLimit=25000){
+  if(!bounded(minuteLimit,1,600)||!bounded(dayLimit,minuteLimit,40000))throw Error("invalid monitor configuration");
+}
 function fresh(value,now,maxAge){
   const t=utc(value);
   if(t>now||now-t>maxAge)throw Error("stale observation");
@@ -24,7 +31,7 @@ function fresh(value,now,maxAge){
 function rows(q,now,limit){
   if(!q||q.ok!==true)throw Error("query unavailable");
   fresh(q.read_at,now,5*MINUTE);
-  if(!Array.isArray(q.data)||q.data.length>=limit||q.rows!==q.data.length)throw Error("query incomplete");
+  if(!Array.isArray(q.data)||q.data.length>=limit||q.rows!==q.data.length||!dense(q.data))throw Error("query incomplete");
   return q.data;
 }
 function unique(items,key){
@@ -55,8 +62,8 @@ function budgets(id,q,now,limit,minute){
 }
 export function evaluate(snapshot,{now,minuteLimit=300,dayLimit=25000}={}){
   const clock=utc(now);
-  if(typeof snapshot?.active!=="boolean"||!bounded(minuteLimit,1,600)||
-    !bounded(dayLimit,minuteLimit,40000))throw Error("invalid monitor configuration");
+  if(typeof snapshot?.active!=="boolean")throw Error("invalid monitor configuration");
+  validateMonitorLimits(minuteLimit,dayLimit);
   if(!snapshot.active)return SIGNALS.map(id=>signal(id,"disabled"));
   const q=snapshot.queries??{};
   return [
@@ -82,7 +89,7 @@ export function evaluate(snapshot,{now,minuteLimit=300,dayLimit=25000}={}){
       const s=snapshot.scheduler;
       if(!s||s.ok!==true)throw Error("scheduler unavailable");
       fresh(s.read_at,clock,5*MINUTE);
-      if(!Array.isArray(s.data)||!s.data.length||s.data.length>=20)throw Error("scheduler incomplete");
+      if(!Array.isArray(s.data)||!s.data.length||s.data.length>=20||!dense(s.data))throw Error("scheduler incomplete");
       const attempts=s.data.map(r=>{
         const t=utc(r.finished_at);
         if(t>utc(s.read_at)||!bounded(r.http_status,100,599))throw Error("invalid attempt");
@@ -102,9 +109,12 @@ export function evaluate(snapshot,{now,minuteLimit=300,dayLimit=25000}={}){
 }
 // Caller-supplied state; production persistence and delivery are separate.
 export function planTransitions(findings,prior={}){
-  if(!Array.isArray(findings)||findings.length!==SIGNALS.length||
-    new Set(findings.map(f=>f?.id)).size!==SIGNALS.length||
-    !findings.every(f=>SIGNALS.includes(f.id)&&STATES.has(f.status)))throw Error("invalid findings");
+  if(!Array.isArray(findings)||findings.length!==SIGNALS.length||!dense(findings))throw Error("invalid findings");
+  const seen=new Set();
+  for(const f of findings){
+    if(!f||typeof f!=="object"||!SIGNALS.includes(f.id)||!STATES.has(f.status)||seen.has(f.id))throw Error("invalid findings");
+    seen.add(f.id);
+  }
   if(!prior||typeof prior!=="object"||Array.isArray(prior)||Object.keys(prior).some(k=>!SIGNALS.includes(k)))throw Error("invalid prior state");
   const state={},events=[];
   for(const f of findings){

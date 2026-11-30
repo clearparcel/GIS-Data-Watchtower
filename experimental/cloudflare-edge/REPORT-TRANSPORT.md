@@ -26,11 +26,17 @@ the exact refresh job is required; no project-wide log-read fallback. Failed
 reports become unknown; a confirmed duplicate does not write a sample.
 
 The collector uses the existing evaluator and bounded isolated metric transport.
-It writes state/issue points before a separate heartbeat, using canonical slot
-timestamps and no retries. Uncertain or partial state writes do not produce a
-heartbeat. Inactive collection skips all reads and writes. The Cloud Run
-handler requires the configured Scheduler job and current scheduled time in
+It validates both collection branches and evaluator limits before obtaining runtime
+credentials or issuing requests. It rejects expired or wrong-slot observations
+before duplicate classification. It writes state/issue points before a separate
+heartbeat, using canonical slot timestamps and no retries. Each metric request
+gets a single positive remaining deadline budget at dispatch. Uncertain or
+partial state writes do not produce a heartbeat. Inactive collection skips all
+reads and writes. The Cloud Run handler requires the configured Scheduler job
+and a valid, current UTC scheduled time (including calendar-date validation) in
 addition to platform IAM; its process-local duplicate guard is not durable.
+The evaluator rejects sparse findings and observation arrays rather than
+interpreting missing entries as complete evidence.
 Monitoring rejects older/equal point timestamps; ambiguous partial writes are
 not assumed successful. The report Durable Object limits analytics, not Google
 metric API calls. Native issue lifecycle/heartbeat absence is still unverified.

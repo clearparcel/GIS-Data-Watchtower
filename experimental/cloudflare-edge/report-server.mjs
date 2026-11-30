@@ -2,7 +2,7 @@
 // Scheduler caller; this is not an alternate public authentication mechanism.
 import http from "node:http";
 import {pathToFileURL} from "node:url";
-import {runSample} from "./report-collector.mjs";
+import {runSample,validateCollectorScope} from "./report-collector.mjs";
 import {boundedJson} from "./report-auth.mjs";
 const META="http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
 export function config(env){
@@ -13,13 +13,14 @@ export function config(env){
  const project=env.MONITOR_PROJECT,location=env.MONITOR_LOCATION;
  if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project??"")||!/^[a-z0-9-]{2,40}$/.test(location??"")||
  !/^[A-Za-z0-9_-]{1,128}$/.test(env.COLLECTION_JOB??""))throw Error("scheduler configuration");
- if(env.REPORT_CALLER_EMAIL?.split("@")[1]!==project+".iam.gserviceaccount.com")throw Error("caller project mismatch");
  if(!["true","false"].includes(env.MONITOR_WRITE))throw Error("explicit write state");
- return {active:true,environment:"staging",project,location,job:env.REFRESH_JOB,
+ const scope={active:true,environment:"staging",project,location,job:env.REFRESH_JOB,
   schedulerJob:"projects/"+project+"/locations/"+location+"/jobs/"+env.COLLECTION_JOB,
   logView:env.LOG_VIEW,healthUrl:env.HEALTH_URL,maxPublicationAgeSeconds:n(env.HEALTH_MAX_AGE),
   reportEndpoint:env.REPORT_ENDPOINT,reportCallerEmail:env.REPORT_CALLER_EMAIL,
   minuteLimit:n(env.MINUTE_LIMIT),dayLimit:n(env.DAY_LIMIT),write:env.MONITOR_WRITE==="true"};
+ validateCollectorScope(scope);
+ return scope;
 }
 export async function runtimeToken(fetcher=fetch){
  const r=await boundedJson(META,{method:"GET",headers:{"Metadata-Flavor":"Google"}},{fetcher,ms:3500,max:16384});
@@ -35,7 +36,9 @@ export function createHandler(scope,{clock=Date.now,fetcher=fetch,run=runSample}
    (req.headers["content-length"]!==undefined&&req.headers["content-length"]!=="0"))return send(404,{status:"denied"});
   if(!scope.active)return send(200,{status:"disabled"});
   const time=req.headers["x-cloudscheduler-scheduletime"],job=req.headers["x-cloudscheduler-jobname"];
-  const scheduledAt=typeof time==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(time)?Date.parse(time):NaN;
+  let scheduledAt=typeof time==="string"&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(time)?Date.parse(time):NaN;
+  // Date.parse normalizes some impossible calendar dates; require the same UTC components.
+  if(Number.isSafeInteger(scheduledAt)&&new Date(scheduledAt).toISOString().slice(0,19)!==time.slice(0,19))scheduledAt=NaN;
   const now=clock(),slot=Math.floor(now/300000);
   if(job!==scope.schedulerJob||!Number.isSafeInteger(scheduledAt)||Math.floor(scheduledAt/300000)!==slot||
    scheduledAt>now||now-scheduledAt>120000)return send(400,{status:"invalid_schedule"});

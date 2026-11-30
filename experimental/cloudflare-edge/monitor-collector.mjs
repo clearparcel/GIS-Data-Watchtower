@@ -157,11 +157,10 @@ export async function collect(scope,{cfToken,googleToken,fetcher=fetch,clock=Dat
   return {active:true,queries:Object.fromEntries(keys.map((k,i)=>[k,result[i]])),scheduler:result[4],health:result[5]};
 }
 
-// Hosted keyless collector: no Cloudflare token or project-wide log access.
-export async function collectIndependent(scope,{googleToken,fetcher=fetch,clock=Date.now,timeoutMs=12000}={}){
+// Pure validation shared by startup and the hosted keyless collector.
+export function validateIndependentScope(scope){
  if(typeof scope?.active!=="boolean")throw Error("explicit active state required");
- if(!scope.active)return {};
- if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>12000)throw Error("invalid request deadline");
+ if(!scope.active)return {active:false};
  const project=identifier(scope.project,/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/);
  const location=identifier(scope.location,/^[a-z][a-z0-9-]{1,39}$/);
  const job=identifier(scope.job,/^[A-Za-z0-9_-]{1,128}$/);
@@ -171,7 +170,13 @@ export async function collectIndependent(scope,{googleToken,fetcher=fetch,clock=
  if(u.protocol!=="https:"||u.username||u.password||u.port||u.pathname!=="/healthz"||u.search||u.hash||u.href!==scope.healthUrl)throw Error("invalid health URL");
  const maxAge=scope.maxPublicationAgeSeconds;
  if(!Number.isSafeInteger(maxAge)||maxAge<60||maxAge>86400)throw Error("invalid freshness limit");
- const s={project,location,job,logView,healthUrl:u.href,maxAge};
+ return {active:true,project,location,job,logView,healthUrl:u.href,maxAge};
+}
+// Hosted keyless collector: no Cloudflare token or project-wide log access.
+export async function collectIndependent(scope,{googleToken,fetcher=fetch,clock=Date.now,timeoutMs=12000}={}){
+ const s=validateIndependentScope(scope);
+ if(!s.active)return {};
+ if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>12000)throw Error("invalid request deadline");
  const [scheduler,health]=await Promise.all([collectScheduler(s,googleToken,fetcher,clock,timeoutMs),collectHealth(s,fetcher,clock,timeoutMs)]);
  return {scheduler,health};
 }

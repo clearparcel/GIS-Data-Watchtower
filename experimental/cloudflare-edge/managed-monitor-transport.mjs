@@ -31,9 +31,12 @@ async function emptySuccess(response,signal){
   return !!parsed&&typeof parsed==="object"&&!Array.isArray(parsed)&&Object.keys(parsed).length===0;
  }catch(e){cancel(r);throw e;}finally{r.releaseLock();}
 }
-async function post(fetcher,url,batch,token,deadlineMs){
+async function post(fetcher,url,batch,token,deadlineMs,absoluteDeadline,clock){
+ // Read the clock once at dispatch; never start a request with a nonpositive budget.
+ const budget=Math.min(deadlineMs,absoluteDeadline-clock());
+ if(!Number.isSafeInteger(budget)||budget<1)return {status:"not_attempted"};
  const controller=new AbortController(),signal=controller.signal;
- const timer=setTimeout(()=>controller.abort(),deadlineMs);
+ const timer=setTimeout(()=>controller.abort(),budget);
  try{
   const pending=Promise.resolve(fetcher(url,{method:"POST",redirect:"error",cache:"no-store",
     headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(batch),signal}));
@@ -61,11 +64,8 @@ export async function submitIsolatedMetrics(findings,{projectId,now,googleToken,
  }
  if(confirmIsolatedWrite!==true)return {mode:"preview_only",statePoints:state.length,heartbeatPoints:heartbeat.length};
  const token=safeToken(googleToken),url="https://monitoring.googleapis.com/v3/projects/"+p+"/timeSeries";
- const remaining=()=>Math.min(deadlineMs,absoluteDeadline-clock());
- if(remaining()<1)return {mode:"isolated_write",state:{status:"not_attempted"},heartbeat:{status:"not_attempted"},statePoints:0,heartbeatPoints:0};
- const a=await post(fetcher,url,batches.stateBatch,token,remaining());
- if(a.status!=="accepted")return {mode:"isolated_write",state:a,heartbeat:{status:"not_attempted"},statePoints:state.length,heartbeatPoints:0};
- if(remaining()<1)return {mode:"isolated_write",state:a,heartbeat:{status:"not_attempted"},statePoints:state.length,heartbeatPoints:0};
- const b=await post(fetcher,url,batches.heartbeatBatch,token,remaining());
- return {mode:"isolated_write",state:a,heartbeat:b,statePoints:state.length,heartbeatPoints:1};
+ const a=await post(fetcher,url,batches.stateBatch,token,deadlineMs,absoluteDeadline,clock);
+ if(a.status!=="accepted")return {mode:"isolated_write",state:a,heartbeat:{status:"not_attempted"},statePoints:a.status==="not_attempted"?0:state.length,heartbeatPoints:0};
+ const b=await post(fetcher,url,batches.heartbeatBatch,token,deadlineMs,absoluteDeadline,clock);
+ return {mode:"isolated_write",state:a,heartbeat:b,statePoints:state.length,heartbeatPoints:b.status==="not_attempted"?0:1};
 }

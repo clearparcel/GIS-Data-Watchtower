@@ -43,8 +43,11 @@ function exactEndpoint(value){
 }
 function serviceEmail(s){if(typeof s!=="string"||!/^[a-z][a-z0-9-]{5,29}@[a-z][a-z0-9-]{4,28}[a-z0-9]\.iam\.gserviceaccount\.com$/.test(s))throw Error("invalid service identity");return s;}
 function bearer(t){if(typeof t!=="string"||!/^[A-Za-z0-9_.~-]{1,8192}$/.test(t))throw Error("token");return t;}
+export function validateReportTarget({endpoint,callerEmail}){
+ return {url:exactEndpoint(endpoint),email:serviceEmail(callerEmail)};
+}
 export async function pullReport({endpoint,callerEmail,googleToken,slot},{fetcher=fetch,clock=Date.now,deadline=clock()+20000}={}){
- const url=exactEndpoint(endpoint),email=serviceEmail(callerEmail);
+ const {url,email}=validateReportTarget({endpoint,callerEmail});
  const remaining=cap=>{const n=Math.min(cap,deadline-clock());if(!Number.isSafeInteger(n)||n<1)throw Error("deadline");return n;};
  try{
   if(Math.floor(clock()/300000)!==slot)return {status:"unavailable"};
