@@ -347,11 +347,60 @@ test("refresh diagnostics emit only allowlisted stage and reason labels",()=>{
  assert.doesNotThrow(()=>refreshDiagnostic({...env,REFRESH_DIAGNOSTICS:{writeDataPoint(){throw Error("fixture")}}},"edge_result","accepted"));
 });
 
-test("stale issuance diagnostic preserves existing rejection and never contacts shared object",async()=>{
- const t=Math.floor(Date.now()/1000),points=[];
+
+test("older signed token is admitted only as an exact previously accepted live retry",async()=>{
+ const oldFetch=globalThis.fetch,oldNow=Date.now,t=Math.floor(Date.now()/1000),points=[];
+ const e={...env,REFRESH_DIAGNOSTICS:{writeDataPoint:p=>points.push(p)},REFRESH_LIMIT:{limit:async()=>({success:true})}};
+ const f=memoryStorage(),relay=new OriginIdentity({storage:f.storage},e);
+ let contacts=0;
+ e.IDENTITY={idFromName:()=>1,get:()=>({fetch:(url,opts)=>{contacts++;return relay.fetch(new Request(url,opts));}})};
+ const send=token=>worker.fetch(new Request("https://edge.example.invalid/__edge/refresh",{method:"POST",headers:{"CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+token}}),e);
+ const token=await jwt({iat:t-5,exp:t+3500});
+ try{
+  globalThis.fetch=fetcher;
+  Date.now=()=>t*1000;
+  assert.equal((await send(token)).status,204);
+  const initial=structuredClone(f.stored.get("origin-identity")),stamp=structuredClone(f.stored.get("origin-rotation-watermark-v1")),alarm=f.alarm();
+  Date.now=()=>(t+1200)*1000;
+  assert.equal((await send(token)).status,204);
+  assert.deepEqual(f.stored.get("origin-identity"),initial);
+  assert.deepEqual(f.stored.get("origin-rotation-watermark-v1"),stamp);
+  assert.equal(f.alarm(),alarm);
+  assert.equal(f.stored.get("refresh-admission-v1").dayUnits,1);
+  assert.equal(f.stored.get("refresh-replay-v1").dayUnits,1);
+  assert.ok(points.some(p=>p.blobs[0]==="object_rotation"&&p.blobs[1]==="duplicate"));
+  const count=contacts,forged=token.split(".");forged[2]=b64(new Uint8Array(256));
+  assert.equal((await send(forged.join("."))).status,401);
+  assert.equal(contacts,count);
+  const competing=await jwt({iat:t-5,exp:t+3499});
+  assert.equal((await send(competing)).status,409);
+  const unseenOlder=await jwt({iat:t-10,exp:t+3500});
+  assert.equal((await send(unseenOlder)).status,409);
+  const unseenNewer=await jwt({iat:t+10,exp:t+3500});
+  assert.equal((await send(unseenNewer)).status,401);
+  assert.ok(points.some(p=>p.blobs[0]==="object_rotation"&&p.blobs[1]==="issuance_too_old"));
+  assert.deepEqual(f.stored.get("origin-identity"),initial);assert.equal(f.alarm(),alarm);
+  Date.now=()=>(t+3380)*1000;
+  assert.equal((await send(token)).status,401); // original 120-second margin
+  await relay.alarm();
+  assert.equal(f.stored.has("origin-identity"),false);
+  assert.deepEqual(f.stored.get("origin-rotation-watermark-v1"),stamp);
+ }finally{globalThis.fetch=oldFetch;Date.now=oldNow;}
+});
+
+test("otherwise valid unseen older token cannot bootstrap an empty identity object",async()=>{
+ const old=globalThis.fetch,t=Math.floor(Date.now()/1000),points=[];
  const token=await jwt({iat:t-601,exp:t+2900});
- const e={...env,REFRESH_DIAGNOSTICS:{writeDataPoint:p=>points.push(p)},REFRESH_LIMIT:{limit:async()=>({success:true})},IDENTITY:{idFromName:()=>{throw Error("unexpected shared object");}}};
- const result=await worker.fetch(new Request("https://edge.example.invalid/__edge/refresh",{method:"POST",headers:{"CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+token}}),e);
- assert.equal(result.status,401);assert.equal(await result.text(),"Invalid origin identity");
- assert.deepEqual(points,[{indexes:["refresh-v1"],blobs:["edge_prefilter","issuance_too_old"],doubles:[1]}]);
+ const e={...env,REFRESH_DIAGNOSTICS:{writeDataPoint:p=>points.push(p)},REFRESH_LIMIT:{limit:async()=>({success:true})}};
+ const f=memoryStorage(),relay=new OriginIdentity({storage:f.storage},e);
+ e.IDENTITY={idFromName:()=>1,get:()=>({fetch:(url,opts)=>relay.fetch(new Request(url,opts))})};
+ try{
+  globalThis.fetch=fetcher;
+  const result=await worker.fetch(new Request("https://edge.example.invalid/__edge/refresh",{method:"POST",headers:{"CF-Connecting-IP":"192.0.2.1",Authorization:"Bearer "+token}}),e);
+  assert.equal(result.status,401);
+  assert.equal(f.stored.has("origin-identity"),false);
+  assert.equal(f.stored.has("refresh-admission-v1"),false);
+  assert.ok(points.some(p=>p.blobs[0]==="object_rotation"&&p.blobs[1]==="issuance_too_old"));
+  await assert.rejects(verifyGoogleToken(token,env,{now:t,fetcher}),/invalid_time/);
+ }finally{globalThis.fetch=old;}
 });
