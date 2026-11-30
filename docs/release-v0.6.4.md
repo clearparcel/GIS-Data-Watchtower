@@ -9,7 +9,7 @@ Status: proposed, not merged, tagged, or deployed. The current supported and dep
 - Keep public storage read-only and isolated from private operational routes, provider polling and scheduling.
 - Preserve current authentication checks, public indexing policy, and bounded global admission controls.
 - Update release records to match the already-published v0.6.3 security release.
-- Add optional fixed-label admission and public response monitoring, with sampled pre-admission denials and corrected concurrent duplicate-rotation classification; live telemetry and alert delivery remain unaccepted.
+- Add optional fixed-label admission and public response monitoring, with sampled pre-admission denials and corrected concurrent duplicate-rotation classification. Add a local read-only evaluator and synthetic notification rehearsal. Production collector, durable delivery and live notification acceptance remain open.
 
 ## Candidate acceptance and release gates
 

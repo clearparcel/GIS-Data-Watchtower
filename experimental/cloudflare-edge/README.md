@@ -167,3 +167,62 @@ events and correct accounting on isolated signed refresh/admission, validate
 alert delivery and ingestion delay, measure actual incremental telemetry
 charges, and repeat applicable staging/CI checks. These examples are not
 a deployed alerting system or a claim of live monitoring acceptance.
+
+
+## Local alert evaluator and delivery rehearsal
+
+The independent monitor module is a pure function over bounded, sanitized
+evidence. It does not query cloud services, run GIS provider checks, send a
+notification, choose a recipient, store state, or change any cloud setting.
+The local preview command reads one JSON document on stdin (up to 256 KiB)
+and emits fixed-label findings, proposed transitions, caller-owned state,
+and a clearly labeled synthetic test digest on stdout. There is no send flag:
+
+    node experimental/cloudflare-edge/monitor-preview.mjs < sanitized-observation.json
+
+Input envelope:
+
+- config: explicit UTC now, optional minuteLimit and dayLimit (defaults are
+  proposed 300 and 25000, not deployed limits).
+- snapshot.active: explicitly true only for an expected-active deployment.
+  False suppresses every signal, retaining prior open notification state.
+- snapshot.queries.minute/day/results/rotation: four independent objects
+  containing ok, read_at (UTC time of the actual successful read), rows
+  (returned group count) and data (the returned rows from the four queries
+  above; rotation uses only the accepted-only query). A failed query must
+  not be labeled successful. Numeric counter/group values must be numbers.
+  Query collection must be scoped to the correct deployment and its dedicated
+  datasets, using the documented fixed queries and bounded result limits.
+- snapshot.scheduler: ok, read_at, data containing a bounded latest-attempt
+  set for the exact configured refresh job (each finished_at in UTC, and
+  http_status as a number). Normalize log timestamps to millisecond UTC
+  precision; do not substitute 204 on missing or ambiguous status.
+- snapshot.health: checked_at in UTC, HTTP status and body_ok boolean
+  verified by the independent probe (expected healthy publication, freshness,
+  directory availability and correct response schema).
+- prior: optional map from fixed signal IDs to prior announced problem
+  states returned by the preceding preview. This is not a durable ledger.
+
+The proposed evaluator uses 80% warnings, observed-at-limit criticals, a
+five-minute observation read freshness bound, two minutes of ingestion grace,
+the latest five completed minute buckets, and current UTC day. A partial
+minute window can establish a warning/critical from an observed lower bound,
+but cannot establish below-threshold evidence. Missing data is unknown.
+The scheduler's latest known 204 must be within 30 minutes; a 40-minute-old
+new rotation is critical. Observed adverse response categories warn; absence
+does not prove recovery. Unknown and disabled states never clear an incident;
+only confirmed ok health, scheduler and rotation observations can propose
+recovery. Counter/response warnings require separate operator reconciliation
+or a reviewed authoritative recovery signal. The preview suppresses identical
+consecutive problem states but is not crash-safe, distributed, or durable
+notification deduplication. Never advance the delivery state merely because
+a preview was rendered.
+
+The tests rehearse synthetic failure/recovery delivery to an injected local
+file receiver, including explicit confirmation, receipt validation and
+unconfirmed outcome handling. No real email, provider or cloud transport
+is included. Before activation, implement and review the least-privilege
+query/health/scheduler collector and durable delivery adapter, verify real
+alert routing and operator acknowledgment in separately approved test scope,
+and tune thresholds, ingestion delay, escalation and reconciliation. Existing
+provider alert ledger and schedules are untouched.
