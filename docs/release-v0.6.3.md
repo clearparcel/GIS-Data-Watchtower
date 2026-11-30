@@ -1,6 +1,6 @@
-# GIS Data Watchtower v0.6.3 — security release candidate
+# GIS Data Watchtower v0.6.3 — security maintenance release
 
-Release preparation is in progress. The coordinated production deployment remains v0.6.2 until the staged checks and rollout are complete.
+Deployed November 29, 2026 from source 0686a08491452f5d648cd8569d0dd6dbfed52492. The [published GitHub release](https://github.com/clearparcel/GIS-Data-Watchtower/releases/tag/v0.6.3) is the authoritative deployment summary.
 
 This patch refreshes operating-system libraries in the existing digest-pinned containers:
 
@@ -11,14 +11,8 @@ This patch refreshes operating-system libraries in the existing digest-pinned co
 
 See [PR #295](https://github.com/clearparcel/GIS-Data-Watchtower/pull/295). Both enforcing image scans and the source CI matrix passed after the remediation. The scanner remains unprivileged at runtime. There are no intended changes to GIS provider behavior, public output, private data, storage schemas, authentication, DNS, schedules, or networking architecture.
 
-## Release gates
+## Published release evidence
 
-- [x] Standalone security patch merged; merged-source CI passed.
-- [ ] Versioned candidate CI and immutable image build.
-- [ ] Verify installed package versions and vulnerability scan results for the actual candidate images.
-- [ ] Applicable isolated staging validation and version preflight.
-- [ ] Preserve existing runtime configuration and rollback targets; promote only accepted images.
-- [ ] Verify all affected service/job configurations, public health, protected private surfaces, attachment scanner, and normal scheduled publication.
-- [ ] Record actual deployment source, completed checks and release date; tag and publish release according to the release policy.
+The published release records passing merged-source CI, independent image vulnerability scans with zero fixable high/critical findings at verification, scoped staging and production smoke checks including scanner behavior, public health, county coverage and downloads, preserved application settings and schedules, and retained rollback targets. Exact private operational evidence stays in the private deployment record. No additional historical test results are inferred.
 
-The experimental Cloudflare public edge in PR #294 is explicitly outside this release. Do not remove any load-balancer, Cloud Armor, DNS, or IAP resources as part of this patch. No live deployment is claimed by this candidate record.
+The experimental Cloudflare public edge in PR #294 was outside this release. No networking retirement was authorized by the security release.
