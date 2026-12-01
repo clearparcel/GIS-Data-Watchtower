@@ -62,6 +62,19 @@ test("requires zero generation to create an absent object without overwriting a 
   assert.equal(await store.replace(data, "0"), true);
 });
 
+test("rejects an existing generation with JSON null", async () => {
+  const methods = [];
+  const store = makeObservationStore({ bucket, object }, "fixture-token", {
+    fetcher(url, options) {
+      methods.push(options.method);
+      return new URL(url).searchParams.has("fields")
+        ? response(200, { generation: "7" }) : response(200, null);
+    },
+  });
+  await assert.rejects(store.readForUpdate(), /existing observation/);
+  assert.deepEqual(methods, ["GET", "GET"]);
+});
+
 test("fails closed on credential errors, redirects, oversized data and invalid object names", async () => {
   for (const reply of [() => response(403), () => response(302), () => response(200, { data: "x".repeat(9_000) })]) {
     const store = makeObservationStore({ bucket, object }, "fixture-token", { fetcher: reply });

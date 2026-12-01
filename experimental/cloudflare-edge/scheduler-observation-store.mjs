@@ -46,7 +46,9 @@ export function makeObservationStore(location, token, { fetcher = fetch, ms = 5_
       if (result.status !== 200 || typeof generation !== "string" || !GENERATION.test(generation)) {
         throw new Error("observation generation unavailable");
       }
-      return { generation, data: await readAtGeneration(generation) };
+      const data = await readAtGeneration(generation);
+      if (data === null) throw new Error("existing observation must not be null");
+      return { generation, data };
     },
     async replace(data, generation) {
       if (typeof generation !== "string" || (generation !== "0" && !GENERATION.test(generation))) {

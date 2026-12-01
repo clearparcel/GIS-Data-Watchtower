@@ -44,9 +44,8 @@ test("projects a native attempt without retaining raw log identifiers or target 
   const event = nativeEvent("raw-insert-id");
   const state = accept(null, event);
   assert.deepEqual(readSchedulerObservation(state, scope, now), {
-    ok: true,
-    read_at: new Date(now).toISOString(),
-    data: [{ finished_at: event.timestamp, http_status: 204 }],
+    ok: false,
+    last_observed: { finished_at: event.timestamp, http_status: 204 },
   });
   assert.doesNotMatch(JSON.stringify(state), /raw-insert-id|example\.invalid|debugInfo/);
 });
@@ -77,7 +76,10 @@ test("validates native UTC timestamps and never uses a delivery time to restore 
   const old = nativeEvent("late", -60 * minute - 1);
   assert.deepEqual(readSchedulerObservation(accept(null, old), scope, now), { ok: false });
   const cutoff = nativeEvent("cutoff", -60 * minute);
-  assert.equal(readSchedulerObservation(accept(null, cutoff), scope, now).ok, true);
+  assert.deepEqual(readSchedulerObservation(accept(null, cutoff), scope, now), {
+    ok: false,
+    last_observed: { finished_at: cutoff.timestamp, http_status: 204 },
+  });
 });
 
 test("an unavailable or ambiguous native response keeps the affected history unknown", () => {
@@ -98,21 +100,37 @@ test("deduplicates equivalent native events and retains conflicting duplicates a
   assert.deepEqual(readSchedulerObservation(accept(conflicting, nativeEvent("newer", -500)), scope, now), { ok: false });
 });
 
+test("uses native submillisecond precision for deduplication and ordering", () => {
+  const first = { ...nativeEvent("shared", -minute, 204), timestamp: "2026-12-01T14:59:00.001000001Z" };
+  const later = { ...nativeEvent("shared", -minute, 503), timestamp: "2026-12-01T14:59:00.00100001Z" };
+  const laterCanonical = { ...later, timestamp: "2026-12-01T14:59:00.001000010Z" };
+  const state = accept(accept(null, later), first);
+  assert.equal(state.attempts.length, 2);
+  assert.notEqual(state.attempts[0].id, state.attempts[1].id);
+  assert.equal(state.incomplete_through, null);
+  assert.equal(accept(state, laterCanonical), state);
+  assert.deepEqual(readSchedulerObservation(state, scope, now), {
+    ok: false,
+    last_observed: { finished_at: laterCanonical.timestamp, http_status: 503 },
+  });
+});
+
 test("orders delayed observations by native completion time", () => {
   const newer = nativeEvent("latest", -500);
   const older = nativeEvent("out-of-order", -minute, 503);
   const state = accept(accept(null, newer), older);
-  assert.deepEqual(readSchedulerObservation(state, scope, now).data, [
-    { finished_at: newer.timestamp, http_status: 204 },
-    { finished_at: older.timestamp, http_status: 503 },
-  ]);
+  assert.deepEqual(readSchedulerObservation(state, scope, now), {
+    ok: false,
+    last_observed: { finished_at: newer.timestamp, http_status: 204 },
+  });
+  assert.deepEqual(state.attempts.map(attempt => attempt.finished_at), [newer.timestamp, older.timestamp]);
 });
 
 test("rejects the twentieth in-window attempt and keeps retained state bounded", () => {
   let state = null;
   for (let count = 0; count < 90; count++) {
     state = accept(state, nativeEvent(`attempt-${count}`, -count - 1));
-    if (count === 18) assert.equal(readSchedulerObservation(state, scope, now).data.length, 19);
+    if (count === 18) assert.equal(readSchedulerObservation(state, scope, now).last_observed.http_status, 204);
     if (count >= 19) assert.deepEqual(readSchedulerObservation(state, scope, now), { ok: false });
   }
   assert.ok(state.attempts.length <= 64);

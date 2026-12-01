@@ -39,6 +39,17 @@ function parseTimestamp(timestamp, now) {
   return finished;
 }
 
+function preciseTimestamp(timestamp) {
+  const seconds = timestamp.slice(0, 19);
+  const fraction = timestamp[19] === "." ? timestamp.slice(20, -1) : "";
+  return seconds + "." + fraction.padEnd(9, "0") + "Z";
+}
+
+function canonicalTimestamp(timestamp) {
+  const precise = preciseTimestamp(timestamp);
+  return precise.endsWith("000000Z") ? precise.slice(0, 23) + "Z" : precise;
+}
+
 export function projectAttempt(entry, inputScope, now) {
   const { project, location, job } = validateSchedulerScope(inputScope);
   const expectedLog = `projects/${project}/logs/cloudscheduler.googleapis.com%2Fexecutions`;
@@ -54,11 +65,12 @@ export function projectAttempt(entry, inputScope, now) {
   if (typeof entry.insertId !== "string" || !/^[\x21-\x7e]{1,128}$/.test(entry.insertId)) {
     throw new Error("invalid scheduler event identity");
   }
-  const finished = parseTimestamp(entry.timestamp, now);
+  parseTimestamp(entry.timestamp, now);
   const matches = typeof payload.debugInfo === "string" && payload.debugInfo.length <= 4096
     ? Array.from(payload.debugInfo.matchAll(HTTP_CODE)) : [];
-  const id = createHash("sha256").update(expectedLog).update("\0").update(entry.insertId).digest("base64url");
-  return { id, finished_at: new Date(finished).toISOString(), http_status: matches.length === 1 ? Number(matches[0][1]) : null };
+  const id = createHash("sha256").update(expectedLog).update("\0").update(entry.insertId)
+    .update("\0").update(preciseTimestamp(entry.timestamp)).digest("base64url");
+  return { id, finished_at: canonicalTimestamp(entry.timestamp), http_status: matches.length === 1 ? Number(matches[0][1]) : null };
 }
 
 function attemptTime(attempt, now) {
@@ -69,12 +81,14 @@ function attemptTime(attempt, now) {
     throw new Error("malformed scheduler observation");
   }
   const finished = parseTimestamp(attempt.finished_at, now);
-  if (new Date(finished).toISOString() !== attempt.finished_at) throw new Error("noncanonical observation time");
+  if (canonicalTimestamp(attempt.finished_at) !== attempt.finished_at) throw new Error("noncanonical observation time");
   return finished;
 }
 
 function orderAttempts(left, right) {
-  if (right.finished_at !== left.finished_at) return right.finished_at < left.finished_at ? -1 : 1;
+  const leftTime = preciseTimestamp(left.finished_at);
+  const rightTime = preciseTimestamp(right.finished_at);
+  if (rightTime !== leftTime) return rightTime < leftTime ? -1 : 1;
   return left.id < right.id ? -1 : Number(left.id !== right.id);
 }
 
@@ -132,8 +146,10 @@ export function readSchedulerObservation(state, inputScope, now) {
         recent.length === 0 || recent.length >= QUERY_LIMIT || recent.some(attempt => attempt.http_status === null)) {
       return { ok: false };
     }
-    const data = recent.map(({ finished_at, http_status }) => ({ finished_at, http_status }));
-    return { ok: true, read_at: new Date(now).toISOString(), data };
+    // Delivered completions do not establish coverage of scheduled runs. Keep the last
+    // observed completion available for diagnosis without offering it as window health.
+    const { finished_at, http_status } = recent[0];
+    return { ok: false, last_observed: { finished_at, http_status } };
   } catch {
     return { ok: false };
   }

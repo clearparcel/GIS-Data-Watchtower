@@ -133,7 +133,7 @@ test("collector reads one exact observation, uses the report-only token, and sen
  assert.equal(r.reportStatus,"accepted");assert.equal(r.findings.length,6);
  assert.equal(r.findings.find(x=>x.id==="minute_budget").status,"critical");
  assert.equal(r.findings.find(x=>x.id==="health").status,"ok");
- assert.equal(r.findings.find(x=>x.id==="scheduler").status,"ok");
+ assert.equal(r.findings.find(x=>x.id==="scheduler").status,"unknown");
  assert.equal(calls.filter(x=>x.url.startsWith("https://storage.googleapis.com/")).length,1);
  assert.equal(calls.filter(x=>x.url.startsWith("https://logging.googleapis.com/")).length,0);
  assert.equal(r.write.heartbeat.status,"accepted");

@@ -248,6 +248,13 @@ publication timestamp, age, available directory and status. Configure the
 publication age to match the reviewed origin. An explicitly inactive
 deployment produces no requests at all.
 
+The hosted keyless collector reads one exact observation object populated
+by the authenticated Scheduler event receiver. Completion records can establish
+the last observed HTTP outcome. A missing, rejected, or delayed completion can
+leave the object unchanged. The hosted Scheduler finding stays unknown until
+independent evidence covers the scheduled runs and bounds delivery lag. The
+independent public health probe retains its own finding.
+
 The local collection preview consumes a private JSON configuration on
 stdin (64 KiB bound), and outputs only fixed-label findings, transitions
 and a synthetic digest. It neither schedules nor sends anything:
