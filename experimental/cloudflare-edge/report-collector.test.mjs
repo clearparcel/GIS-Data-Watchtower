@@ -27,7 +27,7 @@ test("strict report validation prevents invalid windows, fields, stale slots and
 function fixture(status=200){
  const calls=[];
  const fetcher=async(url,opts)=>{
-  calls.push({url,opts});assert.equal(opts.redirect,"error");
+  calls.push({url,opts});assert.equal(opts.redirect,url.startsWith("https://iamcredentials.googleapis.com/")||url===scope.reportEndpoint?"manual":"error");
   if(url.startsWith("https://iamcredentials.googleapis.com/")){
    assert.equal(opts.headers.Authorization,"Bearer fixture-access");
    assert.deepEqual(JSON.parse(opts.body),{audience:AUDIENCE,includeEmail:true});
@@ -61,6 +61,20 @@ test("duplicate slot performs no metric writes; unavailable report stays unknown
   if(status===409){assert.equal(r.status,"duplicate");assert.equal(calls.filter(x=>x.url.includes("monitoring.googleapis.com")).length,0);}
   else {assert.equal(r.reportStatus,"unavailable");assert.ok(r.findings.slice(0,4).every(x=>x.status==="unknown"));assert.equal(r.findings.find(x=>x.id==="health").status,"ok");}
   assert.equal(calls.filter(x=>x.url===scope.reportEndpoint).length,1);
+ }
+});
+test("report client rejects redirects from mint and report endpoints without following or retrying",async()=>{
+ const target={endpoint:scope.reportEndpoint,callerEmail:scope.reportCallerEmail,googleToken:"fixture-access",slot};
+ for(const redirectStage of ["mint","report"]){
+  const calls=[];
+  const result=await pullReport(target,{clock,fetcher:async(url,opts)=>{
+   calls.push(url);assert.equal(opts.redirect,"manual");
+   if(url.startsWith("https://iamcredentials.googleapis.com/")&&redirectStage==="report")return Response.json({token:"fixture.signed.token"});
+   return new Response(null,{status:307,headers:{Location:"https://other.invalid"}});
+  }});
+  assert.deepEqual(result,{status:"unavailable"});
+  assert.equal(calls.length,redirectStage==="mint"?1:2);
+  assert.ok(calls.every(url=>url!=="https://other.invalid"));
  }
 });
 test("inactive or stale schedule makes no requests; wrong endpoint or broad log scope rejected",async()=>{

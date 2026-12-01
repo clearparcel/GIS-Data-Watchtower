@@ -29,6 +29,23 @@ test("bounded JSON deadline includes stalled body",async()=>{
  assert.equal(cancelled,1);
  await assert.rejects(boundedJson("https://fixture.invalid",{},{max:5,fetcher:async()=>Response.json({long:"fixture"})}));
 });
+test("bounded transport uses Workerd-compatible manual redirects and rejects every redirect",async()=>{
+ for(const status of [300,301,302,303,304,305,307,308]){
+  let calls=0,cancelled=0;
+  const response=await boundedJson("https://fixture.invalid",{method:"GET",redirect:"follow"},{fetcher:async(url,opts)=>{
+   calls++;assert.equal(url,"https://fixture.invalid");assert.equal(opts.redirect,"manual");
+   return new Response(status===304?null:new ReadableStream({cancel(){cancelled++;}}),{status,headers:{Location:"https://other.invalid", "Content-Type":"application/json"}});
+  }});
+  assert.deepEqual(response,{status});assert.equal(calls,1);
+  assert.equal(cancelled,status===304?0:1);
+ }
+ let calls=0;
+ await assert.rejects(verifyReportToken(await signed(),env,{clock,fetcher:async(url,opts)=>{
+  calls++;assert.equal(url,"https://www.googleapis.com/oauth2/v3/certs");assert.equal(opts.redirect,"manual");
+  return Response.json({keys:[jwk]},{status:302,headers:{Location:"https://other.invalid"}});
+ }}));
+ assert.equal(calls,1);
+});
 test("one authenticated report; duplicate and denied calls never reach SQL",async()=>{
  let reserved=false,queries=0,attempts=0;
  const e={...env,REPORT_ACTIVE:"true",EDGE_DATASET:"fixture_edge",REFRESH_DATASET:"fixture_refresh",

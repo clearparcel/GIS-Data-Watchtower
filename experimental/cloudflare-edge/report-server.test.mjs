@@ -27,11 +27,17 @@ test("inactive and uncertain metric handoff do not produce success claims",async
 test("metadata token fetch uses fixed Google runtime address and no redirect",async()=>{
  const token=await runtimeToken(async(url,opts)=>{
   assert.equal(url,"http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token");
-  assert.equal(opts.headers["Metadata-Flavor"],"Google");assert.equal(opts.redirect,"error");
+  assert.equal(opts.headers["Metadata-Flavor"],"Google");assert.equal(opts.redirect,"manual");
   return Response.json({access_token:"fixture-access",token_type:"Bearer",expires_in:3600});
  });
  assert.equal(token,"fixture-access");
  await assert.rejects(runtimeToken(async()=>Response.json({access_token:"fixture-access",token_type:"Bearer",expires_in:1})));
+ let redirects=0;
+ await assert.rejects(runtimeToken(async(url,opts)=>{
+  redirects++;assert.equal(opts.redirect,"manual");
+  return new Response(null,{status:307,headers:{Location:"https://other.invalid"}});
+ }));
+ assert.equal(redirects,1);
 });
 test("configuration defaults closed and requires staging and explicit writes",()=>{
  assert.throws(()=>config({}));assert.deepEqual(config({MONITOR_ACTIVE:"false"}),{active:false});

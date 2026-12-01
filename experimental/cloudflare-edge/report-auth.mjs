@@ -12,7 +12,9 @@ export async function boundedJson(url,options,{fetcher=fetch,ms=5000,max=32768}=
  let reader,timer;
  const expired=new Promise((_,reject)=>{timer=setTimeout(()=>{ctrl.abort();reject(Error("deadline"));},ms);});
  const run=async()=>{
-  const res=await fetcher(url,{...options,redirect:"error",cache:"no-store",signal:ctrl.signal});
+  // Workerd only implements follow/manual. Never follow redirects; the
+  // existing non-200 gate rejects every redirect in both runtime environments.
+  const res=await fetcher(url,{...options,redirect:"manual",cache:"no-store",signal:ctrl.signal});
   if(ctrl.signal.aborted){res.body?.cancel().catch(()=>{});throw Error("deadline");}
   if(res.status!==200){res.body?.cancel().catch(()=>{});return {status:res.status};}
   if(!/^application\/json(?:\s*;|$)/i.test(res.headers.get("content-type")??"")||!res.body){res.body?.cancel().catch(()=>{});throw Error("invalid content");}
