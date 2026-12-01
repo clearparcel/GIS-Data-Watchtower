@@ -2,6 +2,8 @@
 
 Status: prepared only; no cloud collector deployed. Production remains v0.6.3, and PR #294 remains draft. The accepted report exchange was tested at exact published runtime head `d6b805f697867618b2874d105b5a177d8f39619f`; CI 1117 passed seven jobs. Documentation-only descendant `2b50f22634cf6d80f953f5598f020928a70d4557` subsequently passed all seven jobs in CI 1118; no runtime changes.
 
+**December 1 update:** The owner granted nine new combined requests, a two-hour temporary staging window and a $1 planned incremental spend ceiling. Local signed Distroless collector build, enforcing scan and independent packaging review passed; no hosted calls or cloud resources created. The initial build and authorization findings below are historical; see the [superseding remediation checkpoint](2026-12-01-cloud-run-collector-distroless-remediation.md). Fresh read-only cloud preflight is blocked on gcloud reauthentication. Preserve all isolation and cleanup gates.
+
 ## Completed transport gate
 
 The final bounded report request returned HTTP 200 with JSON/no-store; strict timestamp, slot, deadline, envelope and all four projected queries passed. The receiver held for 1,003 ms using the actual clock, with total exchange and validation 2,209 ms. Earlier scoped hosted tests established anonymous and wrong-token denial, and concurrent and sequential replay rejection. Validated rows were 0/1/0/1 for minute/day/results/rotation; zero rows are not proof of health. The cumulative authorized report/collector dispatch cap of 28 is exhausted. No new dispatch until separately authorized. The temporary Worker and identity were independently verified absent; scoped grants revoked. Actual DO namespace removal and billing remain unverified.
