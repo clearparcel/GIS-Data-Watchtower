@@ -9,8 +9,8 @@ const report={version:1,scope:"staging",slot,started_at:iso,queries:{
  day:{ok:true,rows:1,read_at:iso,data:[{double5:Math.floor(now/86400000),"max(double3)":300}]},
  results:{ok:false},rotation:{ok:true,rows:1,read_at:iso,data:[{blob2:"accepted",last_new_rotation:iso}]}
 }};
-const scope={active:true,environment:"staging",project:"sample-project",location:"us-central1",job:"fixture-refresh",
- logView:"projects/sample-project/locations/global/buckets/_Default/views/fixture-refresh",
+const scope={active:true,environment:"staging",collectorProject:"sample-project",project:"source-project",location:"us-central1",job:"fixture-refresh",
+ observation:{bucket:"fixture-observation",object:"state/observation-v1.json"},
  healthUrl:"https://fixture.invalid/healthz",maxPublicationAgeSeconds:600,
  reportEndpoint:"https://fixture.example.workers.dev/v1/report",reportCallerEmail:["fixture-caller","sample-project.iam.gserviceaccount.com"].join("@")};
 test("strict report validation prevents invalid windows, fields, stale slots and duplicates",()=>{
@@ -108,15 +108,17 @@ test("pullReport holds a valid HTTP response locally without repeating mint or r
 function fixture(status=200){
  const calls=[];
  const fetcher=async(url,opts)=>{
-  calls.push({url,opts});assert.equal(opts.redirect,url.startsWith("https://iamcredentials.googleapis.com/")||url===scope.reportEndpoint?"manual":"error");
+  calls.push({url,opts});assert.equal(opts.redirect,url.startsWith("https://iamcredentials.googleapis.com/")||url.startsWith("https://storage.googleapis.com/")||url===scope.reportEndpoint?"manual":"error");
   if(url.startsWith("https://iamcredentials.googleapis.com/")){
    assert.equal(opts.headers.Authorization,"Bearer fixture-access");
    assert.deepEqual(JSON.parse(opts.body),{audience:AUDIENCE,includeEmail:true});
    return Response.json({token:"fixture.signed.token"});
   }
   if(url===scope.reportEndpoint){assert.equal(opts.headers.Authorization,"Bearer fixture.signed.token");return status===200?Response.json(report):Response.json({}, {status});}
-  if(url==="https://logging.googleapis.com/v2/entries:list"){
-   const body=JSON.parse(opts.body);assert.deepEqual(body.resourceNames,[scope.logView]);assert.ok(body.filter.includes('resource.labels.job_id = "fixture-refresh"'));return Response.json({entries:[]});
+  if(url==="https://storage.googleapis.com/storage/v1/b/fixture-observation/o/state%2Fobservation-v1.json?alt=media"){
+   assert.equal(opts.method,"GET");assert.equal(opts.headers.Authorization,"Bearer fixture-access");
+   return Response.json({version:1,scope:{project:scope.project,location:scope.location,job:scope.job},
+    attempts:[{id:"x".repeat(43),finished_at:iso,http_status:204}],incomplete_through:null});
   }
   if(url===scope.healthUrl){assert.equal(opts.headers.Authorization,undefined);return Response.json({status:"ok",directory_status:"available",public_published_at:iso,age_seconds:0});}
   if(url==="https://monitoring.googleapis.com/v3/projects/sample-project/timeSeries")return Response.json({});
@@ -125,12 +127,15 @@ function fixture(status=200){
  return {calls,fetcher};
 }
 const opts={clock,scheduledAt:slot*300000,getGoogleToken:async()=>"fixture-access",confirmIsolatedWrite:true};
-test("collector uses scoped log view, report-only token, six signals and state-before-heartbeat",async()=>{
+test("collector reads one exact observation, uses the report-only token, and sends state before heartbeat",async()=>{
  const {calls,fetcher}=fixture();
  const r=await runSample(scope,{...opts,fetcher});
  assert.equal(r.reportStatus,"accepted");assert.equal(r.findings.length,6);
  assert.equal(r.findings.find(x=>x.id==="minute_budget").status,"critical");
  assert.equal(r.findings.find(x=>x.id==="health").status,"ok");
+ assert.equal(r.findings.find(x=>x.id==="scheduler").status,"ok");
+ assert.equal(calls.filter(x=>x.url.startsWith("https://storage.googleapis.com/")).length,1);
+ assert.equal(calls.filter(x=>x.url.startsWith("https://logging.googleapis.com/")).length,0);
  assert.equal(r.write.heartbeat.status,"accepted");
  const writes=calls.filter(x=>x.url.includes("monitoring.googleapis.com"));
  assert.equal(writes.length,2);assert.ok(JSON.parse(writes[0].opts.body).timeSeries.every(x=>x.points[0].interval.endTime===new Date(slot*300000).toISOString()));
@@ -158,11 +163,11 @@ test("report client rejects redirects from mint and report endpoints without fol
   assert.ok(calls.every(url=>url!=="https://other.invalid"));
  }
 });
-test("inactive or stale schedule makes no requests; wrong endpoint or broad log scope rejected",async()=>{
+test("inactive or stale schedule makes no requests and invalid destinations are rejected",async()=>{
  const {calls,fetcher}=fixture();const o={...opts,fetcher,getGoogleToken:()=>{throw Error("must not read");}};
  assert.equal((await runSample({...scope,active:false},o)).status,"disabled");
  assert.equal((await runSample(scope,{...o,scheduledAt:(slot-1)*300000})).status,"stale_schedule");
  assert.equal(calls.length,0);
  await assert.rejects(pullReport({endpoint:"https://example.com/v1/report",callerEmail:scope.reportCallerEmail,googleToken:"fixture-access",slot},{clock,fetcher}));
- await assert.rejects(runSample({...scope,logView:"projects/sample-project"},{...opts,fetcher}));
+ await assert.rejects(runSample({...scope,observation:{bucket:scope.observation.bucket,object:"../other"}},{...opts,fetcher}));
 });

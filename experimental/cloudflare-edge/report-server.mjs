@@ -11,12 +11,14 @@ export function config(env){
  if(env.MONITOR_ENV!=="staging")throw Error("isolated environment required");
  const n=x=>{if(!/^[1-9][0-9]{0,4}$/.test(x??""))throw Error("number");return Number(x);};
  const project=env.MONITOR_PROJECT,location=env.MONITOR_LOCATION;
- if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project??"")||!/^[a-z0-9-]{2,40}$/.test(location??"")||
+ if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(project??"")||!/^[a-z][a-z0-9-]{1,39}$/.test(location??"")||
  !/^[A-Za-z0-9_-]{1,128}$/.test(env.COLLECTION_JOB??""))throw Error("scheduler configuration");
  if(!["true","false"].includes(env.MONITOR_WRITE))throw Error("explicit write state");
- const scope={active:true,environment:"staging",project,location,job:env.REFRESH_JOB,
+ const scope={active:true,environment:"staging",collectorProject:project,
+  project:env.OBSERVATION_PROJECT,location:env.OBSERVATION_LOCATION,job:env.REFRESH_JOB,
   schedulerJob:"projects/"+project+"/locations/"+location+"/jobs/"+env.COLLECTION_JOB,
-  logView:env.LOG_VIEW,healthUrl:env.HEALTH_URL,maxPublicationAgeSeconds:n(env.HEALTH_MAX_AGE),
+  observation:{bucket:env.OBSERVATION_BUCKET,object:env.OBSERVATION_OBJECT},
+  healthUrl:env.HEALTH_URL,maxPublicationAgeSeconds:n(env.HEALTH_MAX_AGE),
   reportEndpoint:env.REPORT_ENDPOINT,reportCallerEmail:env.REPORT_CALLER_EMAIL,
   minuteLimit:n(env.MINUTE_LIMIT),dayLimit:n(env.DAY_LIMIT),write:env.MONITOR_WRITE==="true"};
  validateCollectorScope(scope);
@@ -48,7 +50,8 @@ export function createHandler(scope,{clock=Date.now,fetcher=fetch,run=runSample}
    const result=await run(scope,{scheduledAt,clock,fetcher,getGoogleToken:()=>runtimeToken(fetcher),confirmIsolatedWrite:scope.write});
    // No raw observations, response bodies, token details or service IDs.
    const ok=result.status==="sample"&&(!scope.write||result.write?.heartbeat?.status==="accepted");
-   return send(ok?200:result.status==="duplicate"?409:503,{status:result.status,reportStatus:result.reportStatus,metricConfirmed:scope.write?ok:undefined});
+   const findings=scope.write?undefined:result.findings?.filter(f=>f.id==="scheduler"||f.id==="health");
+   return send(ok?200:result.status==="duplicate"?409:503,{status:result.status,reportStatus:result.reportStatus,findings,metricConfirmed:scope.write?ok:undefined});
   }catch{return send(503,{status:"failed"});}
   finally{inFlight=false;}
  };

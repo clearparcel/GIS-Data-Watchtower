@@ -9,9 +9,10 @@ export function validateCollectorScope(scope){
  if(typeof scope?.active!=="boolean")throw Error("explicit active state");
  if(!scope.active)return;
  if(scope.environment!=="staging")throw Error("isolated scope required");
- const {project}=validateIndependentScope(scope);
+ validateIndependentScope(scope);
  const {email}=validateReportTarget({endpoint:scope.reportEndpoint,callerEmail:scope.reportCallerEmail});
- if(email.split("@")[1]!==project+".iam.gserviceaccount.com")throw Error("caller project mismatch");
+ if(!/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(scope.collectorProject??"")||
+  email.split("@")[1]!==scope.collectorProject+".iam.gserviceaccount.com")throw Error("caller project mismatch");
  validateMonitorLimits(scope.minuteLimit,scope.dayLimit);
 }
 export async function runSample(scope,{getGoogleToken,clock=Date.now,fetcher=fetch,confirmIsolatedWrite=false,scheduledAt}={}){
@@ -37,6 +38,6 @@ export async function runSample(scope,{getGoogleToken,clock=Date.now,fetcher=fet
  if(now>=deadline||Math.floor(now/300000)!==slot)return {status:"deadline"};
  if(remote.status==="duplicate")return {status:"duplicate"};
  const findings=evaluate({active:true,queries:remote.queries??{},...independent},{now:new Date(now).toISOString(),minuteLimit:scope.minuteLimit,dayLimit:scope.dayLimit});
- const write=await submitIsolatedMetrics(findings,{projectId:scope.project,now:new Date(slot*300000).toISOString(),googleToken:token,confirmIsolatedWrite,fetcher,deadlineMs:Math.min(12000,deadline-now),absoluteDeadline:deadline,clock});
+ const write=await submitIsolatedMetrics(findings,{projectId:scope.collectorProject,now:new Date(slot*300000).toISOString(),googleToken:token,confirmIsolatedWrite,fetcher,deadlineMs:Math.min(12000,deadline-now),absoluteDeadline:deadline,clock});
  return {status:"sample",reportStatus:remote.status,findings:findings.map(({id,status})=>({id,status})),write};
 }

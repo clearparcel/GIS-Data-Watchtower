@@ -1,5 +1,7 @@
 // Read-only, bounded collector for a single explicitly configured deployment.
 // Authentication is injected by the caller; never log response bodies or errors.
+import {readSchedulerObservation,validateSchedulerScope} from "./scheduler-observation.mjs";
+import {makeObservationStore,validateObservationLocation} from "./scheduler-observation-store.mjs";
 const MAX_BYTES=262144,ATTEMPT="type.googleapis.com/google.cloud.scheduler.logging.AttemptFinished";
 const tokenPattern=/^[\x21-\x7e]+$/;
 function identifier(value,pattern){if(typeof value!=="string"||!pattern.test(value))throw Error("invalid scope");return value;}
@@ -161,22 +163,25 @@ export async function collect(scope,{cfToken,googleToken,fetcher=fetch,clock=Dat
 export function validateIndependentScope(scope){
  if(typeof scope?.active!=="boolean")throw Error("explicit active state required");
  if(!scope.active)return {active:false};
- const project=identifier(scope.project,/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/);
- const location=identifier(scope.location,/^[a-z][a-z0-9-]{1,39}$/);
- const job=identifier(scope.job,/^[A-Za-z0-9_-]{1,128}$/);
- const logView=identifier(scope.logView,/^projects\/[a-z][a-z0-9-]{4,28}[a-z0-9]\/locations\/[a-z0-9-]+\/buckets\/[A-Za-z0-9_-]+\/views\/[A-Za-z0-9_-]+$/);
- if(!logView.startsWith("projects/"+project+"/")||logView.endsWith("/_AllLogs")||logView.endsWith("/_Default"))throw Error("dedicated view required");
+ const scheduler=validateSchedulerScope(scope);
+ const observation=validateObservationLocation(scope.observation??{});
  const u=new URL(scope.healthUrl);
  if(u.protocol!=="https:"||u.username||u.password||u.port||u.pathname!=="/healthz"||u.search||u.hash||u.href!==scope.healthUrl)throw Error("invalid health URL");
  const maxAge=scope.maxPublicationAgeSeconds;
  if(!Number.isSafeInteger(maxAge)||maxAge<60||maxAge>86400)throw Error("invalid freshness limit");
- return {active:true,project,location,job,logView,healthUrl:u.href,maxAge};
+ return {active:true,scheduler,observation,healthUrl:u.href,maxAge};
 }
-// Hosted keyless collector: no Cloudflare token or project-wide log access.
+async function readHostedScheduler(s,googleToken,fetcher,clock,timeoutMs){
+ try{
+  const store=makeObservationStore(s.observation,googleToken,{fetcher,clock,ms:timeoutMs});
+  return readSchedulerObservation(await store.read(),s.scheduler,clock());
+ }catch{return {ok:false};}
+}
+// Hosted keyless collector uses the sanitized object and has no Logging grants.
 export async function collectIndependent(scope,{googleToken,fetcher=fetch,clock=Date.now,timeoutMs=12000}={}){
  const s=validateIndependentScope(scope);
  if(!s.active)return {};
  if(!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>12000)throw Error("invalid request deadline");
- const [scheduler,health]=await Promise.all([collectScheduler(s,googleToken,fetcher,clock,timeoutMs),collectHealth(s,fetcher,clock,timeoutMs)]);
+ const [scheduler,health]=await Promise.all([readHostedScheduler(s,googleToken,fetcher,clock,timeoutMs),collectHealth(s,fetcher,clock,timeoutMs)]);
  return {scheduler,health};
 }

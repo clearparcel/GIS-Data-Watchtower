@@ -12,11 +12,12 @@ const project="sample-project",location="us-central1",job="fixture-refresh";
 const caller=["fixture-caller",project+".iam.gserviceaccount.com"].join("@");
 const env={MONITOR_ACTIVE:"true",MONITOR_ENV:"staging",MONITOR_WRITE:"false",
  MONITOR_PROJECT:project,MONITOR_LOCATION:location,COLLECTION_JOB:"fixture-collector",REFRESH_JOB:job,
- LOG_VIEW:"projects/"+project+"/locations/global/buckets/_Default/views/fixture-refresh",
+ OBSERVATION_PROJECT:project,OBSERVATION_LOCATION:location,OBSERVATION_BUCKET:"fixture-observation",OBSERVATION_OBJECT:"observation-v1.json",
  HEALTH_URL:"https://fixture.invalid/healthz",HEALTH_MAX_AGE:"600",
  REPORT_ENDPOINT:"https://fixture.example.workers.dev/v1/report",REPORT_CALLER_EMAIL:caller,
  MINUTE_LIMIT:"300",DAY_LIMIT:"25000"};
-const scope={active:true,environment:"staging",project,location,job,logView:env.LOG_VIEW,
+const scope={active:true,environment:"staging",collectorProject:project,project,location,job,
+ observation:{bucket:env.OBSERVATION_BUCKET,object:env.OBSERVATION_OBJECT},
  healthUrl:env.HEALTH_URL,maxPublicationAgeSeconds:600,reportEndpoint:env.REPORT_ENDPOINT,
  reportCallerEmail:caller,minuteLimit:300,dayLimit:25000,write:false};
 const schedulerJob="projects/"+project+"/locations/"+location+"/jobs/fixture-collector";
@@ -46,9 +47,9 @@ test("startup rejects malformed or incomplete downstream configuration",()=>{
  assert.equal(config({...env,MONITOR_WRITE:"true"}).write,true);
  const cases=[{REPORT_CALLER_EMAIL:caller+"@other"},{REPORT_CALLER_EMAIL:"@"+project+".iam.gserviceaccount.com"},
   {REPORT_CALLER_EMAIL:["fixture-caller","other-project.iam.gserviceaccount.com"].join("@")},
-  {REPORT_ENDPOINT:"https://fixture.invalid/v1/report"},{REPORT_ENDPOINT:undefined},{LOG_VIEW:undefined},
-  {LOG_VIEW:"projects/"+project},{LOG_VIEW:"projects/"+project+"/locations/global/buckets/_Default/views/_AllLogs"},
-  {LOG_VIEW:"projects/other-project/locations/global/buckets/_Default/views/fixture-refresh"},
+  {REPORT_ENDPOINT:"https://fixture.invalid/v1/report"},{REPORT_ENDPOINT:undefined},{OBSERVATION_BUCKET:undefined},
+  {OBSERVATION_BUCKET:"https://other.invalid"},{OBSERVATION_OBJECT:"../other"},{OBSERVATION_PROJECT:undefined},
+  {OBSERVATION_LOCATION:undefined},
   {HEALTH_URL:"https://fixture.invalid/other"},{HEALTH_URL:undefined},{HEALTH_MAX_AGE:"59"},{HEALTH_MAX_AGE:"86401"},
   {REFRESH_JOB:undefined},{REFRESH_JOB:"a/b"},{COLLECTION_JOB:"a/b"},{MONITOR_LOCATION:"12-region"},
   {MINUTE_LIMIT:"601"},{DAY_LIMIT:"299"},{DAY_LIMIT:"40001"},{MONITOR_WRITE:undefined},{MONITOR_ENV:"production"}];
@@ -56,7 +57,7 @@ test("startup rejects malformed or incomplete downstream configuration",()=>{
 });
 
 test("direct collector validates all branches and budgets before credential or I/O work",async()=>{
- const cases=[{logView:"projects/"+project},{reportEndpoint:"https://fixture.invalid/v1/report"},
+ const cases=[{observation:{bucket:"fixture-bucket",object:"../other"}},{reportEndpoint:"https://fixture.invalid/v1/report"},
   {reportCallerEmail:caller+"@other"},{reportCallerEmail:["fixture-caller","other-project.iam.gserviceaccount.com"].join("@")},
   {healthUrl:undefined},{job:"a/b"},{location:"12-region"},{minuteLimit:601},{dayLimit:299},{maxPublicationAgeSeconds:59}];
  for(const patch of cases){
@@ -77,7 +78,7 @@ test("duplicate reports are classified only after final deadline and slot valida
     requests++;
     if(url.startsWith("https://iamcredentials.googleapis.com/"))return Response.json({token:"fixture.signed.token"});
     if(url===scope.reportEndpoint){clock=finish;return Response.json({}, {status:409});}
-    if(url==="https://logging.googleapis.com/v2/entries:list")return Response.json({entries:[]});
+    if(url==="https://storage.googleapis.com/storage/v1/b/fixture-observation/o/observation-v1.json?alt=media")return Response.json({}, {status:404});
     if(url===scope.healthUrl)return Response.json({}, {status:503});
     if(url.startsWith("https://monitoring.googleapis.com/"))metrics++;
     assert.fail("unexpected mock destination");

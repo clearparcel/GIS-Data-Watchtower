@@ -25,10 +25,34 @@ timestamp at most 1,000 ms ahead of the receiver may be held once for 1,000 ms
 only within the original deadline and slot. It then undergoes complete strict
 validation against the actual local clock; no future timestamp tolerance or
 clock adjustment, and no network retry. Invalid, excessively future, stale or
-over-budget responses fail closed. No redirects or retries. Separate
-Google Logging and health observations run concurrently. A log view scoped to
-the exact refresh job is required; no project-wide log-read fallback. Failed
-reports become unknown; a confirmed duplicate does not write a sample.
+over-budget responses fail closed. No redirects or retries. The hosted collector
+reads one sanitized Scheduler observation object and the independent health
+endpoint concurrently. It has no direct Logging grants or fallback. Failed
+reports become unknown. A confirmed duplicate does not write a sample.
+
+## Native Scheduler observation candidate
+
+An exact Scheduler execution-log sink sends native `AttemptFinished` records
+to a dedicated Pub/Sub topic. Its authenticated subscription uses the default
+Cloud Run URL and internal ingress for the separate observation receiver. The
+receiver verifies the signed Google push audience, subject and verified email
+in addition to Cloud Run IAM. It checks exact subscription, log name, project,
+location, job, event type and UTC completion time, then projects only sanitized
+state. Deduplication uses the native ID digest and Storage generation preconditions.
+Only an exact duplicate or a committed update confirms persistence. Malformed
+messages do not contribute evidence. Retained history is capped at 64 records
+with a two-hour deduplication horizon. The collector evaluates at most 19
+attempts from the preceding hour under its existing freshness policy. Missing,
+invalid or incomplete evidence is unknown. Independently monitor routing delay
+and delivery failures. A completion event alone cannot prove full slot coverage.
+
+Build the receiver from `scheduler-observation-receiver.mjs`,
+`scheduler-observation-auth.mjs`, `scheduler-observation.mjs`, `scheduler-observation-store.mjs`, and
+`report-auth.mjs` from the same exact source. Add the two observation modules
+imported by `monitor-collector.mjs` to the collector's own exact-module allowlist.
+Use separate nonroot immutable runtimes and confirm base signature, manifest,
+SBOM, module hashes, inactive/no-write behavior and enforceable scan receipts
+for the respective changed artifacts before hosted acceptance.
 
 The collector uses the existing evaluator and bounded isolated metric transport.
 It validates both collection branches and evaluator limits before obtaining runtime
@@ -56,12 +80,22 @@ metric API calls. Native issue lifecycle/heartbeat absence is still unverified.
   IAM authentication required; POST /v1/collect only. No public invoker.
 - Dedicated Scheduler caller with only service-level Run Invoker. Dedicated
   runtime with OpenID Token Creator on the specific report-caller account,
-  scoped log-view access, and minimal metric time-series write permission.
-  Report caller has no project permissions. No service-account keys, API tokens
-  or secret copying. Verify effective grants; do not silently broaden.
+  exact observation-object read access, and zero direct Logging permissions.
+  Report caller has no project permissions. `MONITOR_WRITE=false` is required
+  for read-only acceptance. Metric-write acceptance uses its own authorized
+  isolated project. No service-account keys, API tokens or secret copying.
 - Configure MONITOR_ACTIVE, MONITOR_ENV=staging, MONITOR_WRITE, MONITOR_PROJECT,
-  MONITOR_LOCATION, COLLECTION_JOB, REFRESH_JOB, LOG_VIEW, HEALTH_URL,
+  MONITOR_LOCATION, COLLECTION_JOB, REFRESH_JOB, OBSERVATION_PROJECT,
+  OBSERVATION_LOCATION, OBSERVATION_BUCKET, OBSERVATION_OBJECT, HEALTH_URL,
   HEALTH_MAX_AGE, REPORT_ENDPOINT, REPORT_CALLER_EMAIL, MINUTE_LIMIT, DAY_LIMIT.
+  The observation project/location fields identify the native job source.
+  MONITOR_PROJECT identifies the collector and report caller's project.
+- Configure the receiver with OBSERVATION_ACTIVE, OBSERVATION_ENV=staging,
+  OBSERVATION_AUDIENCE, OBSERVATION_PUSH_SUB, OBSERVATION_PUSH_EMAIL,
+  OBSERVATION_SUBSCRIPTION, OBSERVATION_PROJECT, OBSERVATION_LOCATION,
+  OBSERVATION_JOB, OBSERVATION_BUCKET and OBSERVATION_OBJECT. Its runtime alone
+  has conditional replacement capability. The push service account can only
+  invoke the receiver. The sink writer can only publish to the dedicated topic.
   Keep actual values and deployment receipts private.
 - Precreate only isolated metric descriptors under operator authority, if
   testing metric writes. No incident or notification policy activation in this
