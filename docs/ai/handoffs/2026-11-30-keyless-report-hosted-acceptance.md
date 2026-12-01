@@ -16,10 +16,20 @@ This checkpoint supersedes the earlier review-remediation and staging readiness 
 
 The initial combined packet timed out at 300 seconds without a final verdict. Two distinct, narrower packets independently reviewed the framing decisions and bounded stream deadline/cleanup against exact source excerpts from the corrected runtime commit. Both returned NO BLOCKER with the qualified restricted WSL reviewer, runtime isolation and postflight checks passing. The review does not replace hosted acceptance. Private receipts stay off-repository. Actual incremental review charges remain unverified.
 
+## Subsequent hosted retest and Workerd fetch compatibility
+
+- CI run 1115 passed all seven jobs on published head `4ea59326fa6b723abab4813bcbe52e3fb4083fd7`.
+- Scoped isolated hosted retest: token issuance and Worker deployment passed. Six negative cases returned expected 401 or 404 responses, confirming the HTTP-framing correction in the hosted runtime. Both legitimate concurrent requests returned 401. The harness stopped after eight requests, before replay; no successful report or analytics exchange is claimed.
+- The cumulative hosted request count is now 19/20, independently reconciled against the local dispatch journal and test receipt. One remains. Preserve it; a complete retest requires separately authorized additional request capacity.
+- Both temporary identities, both scoped OpenID grants and the temporary Worker were removed; identity and Worker absence verified, no project IAM references to the identities. Four baseline services remain present and all three baseline schedules match. Durable Object namespace absence and incremental billing are not independently verified.
+- Local Workerd reproduced another concrete incompatibility: native fetch rejects redirect mode "error" before contacting the public Google signing-key endpoint. The narrow correction at `b78be4bc7f7e130fd783e7277ff3df1bd8a5bde2` uses "manual" and preserves the non-200 rejection gate, with no redirect following. The exact corrected module retrieved and imported both returned public signing keys inside local Workerd; synthetic signature verification passed. Hosted legitimate authentication remains unverified; this reproduction supports, but does not alone prove, the cause of the actual 401s.
+- Targeted regression: 16/16 passed. Full edge Node suite: 101/101 passed. Full Python regression: 1,340 executed, 1,336 passed, four skipped; compilation, status sync, public hygiene 6/6 and diff checks passed. Redirect tests cover signing-key, token mint, report and runtime metadata calls.
+- Focused independent review of the exact manual-redirect delta returned NO BLOCKER, with qualified WSL subscription reviewer isolation and postflight checks passing. Actual incremental inference charge is unverified.
+
 ## Remaining acceptance
 
-- Obtain fresh CI on the published updated draft head before any hosted report retest.
-- The conservative cumulative hosted request cap is 20; 11 requests used, nine remain. The retest harness stops on unexpected results and uses only the remaining nine requests. Temporary identities and grants, deployment and cleanup remain bounded by the approved staging scope. Do not assume a successful isolated token mint establishes runtime collector IAM isolation.
+- Obtain fresh CI on the published updated draft head after the manual-redirect correction before any further hosted report retest.
+- The conservative cumulative hosted request cap is 20; 19 requests used, one remains. Obtain specific additional request authorization for a complete compact retest. Stop on unexpected results; no automatic retries. Temporary identities and grants, deployment and cleanup remain bounded by the approved staging scope. Do not assume a successful isolated token mint establishes runtime collector IAM isolation.
 - Previously created temporary Workers and service accounts verified absent, scoped grants removed; Durable Object namespace absence and actual incremental billing remain unverified.
 - Dedicated Logging view, effective identity isolation, live report exchange/replay, hosted metrics, native incident lifecycle and 15-minute absence behavior, private dashboard navigation/downloads, rollback and actual replacement costs remain open. Metric write IAM is project-scoped; do not grant broad production metric permissions to an isolated collector.
 - No merge, direct main push, production deployment, DNS, schedules, notifications, production IAM, networking, retirement, new credentials or paid upgrades are authorized.
