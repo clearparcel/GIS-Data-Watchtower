@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler
 from .county_attachments import MAX_ATTACHMENT_BYTES
 from .county_scanner import ClamdScanner
 from .dashboard import _BoundedThreadingHTTPServer, _validated_content_length
+from .transport import drain_unread_request
 
 _STARTUP_TIMEOUT = 90.0
 _SCAN_READ_TIMEOUT = 120
@@ -88,8 +89,21 @@ def create_scanner_server(port, scanner, *, host="0.0.0.0"):
     slots = threading.BoundedSemaphore(2)
 
     class Handler(BaseHTTPRequestHandler):
+        _request_body_read = False
+
         def log_message(self, format, *args):
             pass
+
+        def finish(self):
+            try:
+                super().finish()
+            finally:
+                headers = getattr(self, "headers", None)
+                if (headers is not None and not self._request_body_read
+                        and ("Transfer-Encoding" in headers
+                             or any(value.strip() not in ("", "0")
+                                    for value in headers.get_all("Content-Length", [])))):
+                    drain_unread_request(self.connection)
 
         def _send(self, status, body=b""):
             self.send_response(status)
@@ -122,6 +136,7 @@ def create_scanner_server(port, scanner, *, host="0.0.0.0"):
                 raw = self.rfile.read(length)
                 if len(raw) != length:
                     return self._send(400)
+                self._request_body_read = True
                 verdict = scanner(raw)
                 if type(verdict) is not bool:
                     return self._send(503)

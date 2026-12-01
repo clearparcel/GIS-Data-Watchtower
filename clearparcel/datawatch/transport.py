@@ -9,6 +9,33 @@ import urllib.parse
 import urllib.request
 
 _RESOLVER_SLOTS = threading.BoundedSemaphore(8)
+_UNREAD_BODY_DRAIN_BYTES = 1024 * 1024
+_UNREAD_BODY_DRAIN_SECONDS = 1.0
+
+
+def drain_unread_request(connection) -> None:
+    """Preserve an early rejection on close without processing rejected input.
+
+    Half-close the response side, then discard at most 1 MiB for at most one
+    second. Closing with unread TCP input can otherwise reset the connection
+    before the client sees the rejection. The server's request deadline remains
+    active throughout, and the original response is never changed.
+    """
+    deadline = time.monotonic() + _UNREAD_BODY_DRAIN_SECONDS
+    remaining = _UNREAD_BODY_DRAIN_BYTES
+    try:
+        connection.shutdown(socket.SHUT_WR)
+        while remaining > 0:
+            seconds = deadline - time.monotonic()
+            if seconds <= 0:
+                break
+            connection.settimeout(seconds)
+            chunk = connection.recv(min(65536, remaining))
+            if not chunk:
+                break
+            remaining -= len(chunk)
+    except OSError:
+        pass
 
 
 class RequestDeadline:

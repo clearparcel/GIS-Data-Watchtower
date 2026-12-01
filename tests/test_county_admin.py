@@ -18,6 +18,7 @@ from clearparcel.datawatch.county_directory_store import CountyDirectoryStore, r
 from clearparcel.datawatch.county_profiles import county_identities
 from clearparcel.datawatch.county_monitoring import CountyMonitoringStore
 from clearparcel.datawatch.storage import LocalStorage
+from loopback_fixtures import running_http_server
 
 
 class FailingPublicStorage(LocalStorage):
@@ -36,20 +37,17 @@ class CountyAdminTests(unittest.TestCase):
         private = LocalStorage(root / "private")
         self.store = CountyDirectoryStore(private, self.public)
         self.attachments = CountyAttachments(private)
-        self.server = self.enterContext(create_county_admin_server(
+        self.server = self.enterContext(running_http_server(create_county_admin_server(
             self.store, port=0, username="editor", password="synthetic-password", attachments=self.attachments,
             monitoring_profiles=("cloud",)
-        ))
-        worker = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01})
-        worker.start()
-        self.addCleanup(worker.join, 3)
-        self.addCleanup(self.server.shutdown)
+        )))
         self.port = self.server.server_port
         self.headers = {"Authorization": "Basic " + base64.b64encode(b"editor:synthetic-password").decode()}
         self.origin = f"http://127.0.0.1:{self.port}"
 
     def request(self, method, path, body=None, headers=None):
-        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=3)
+        # Allow a slow CI runner to reach the server's existing request deadline.
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=15)
         try:
             connection.request(method, path, body, self.headers if headers is None else headers)
             response = connection.getresponse()

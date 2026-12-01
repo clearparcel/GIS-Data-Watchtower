@@ -7,7 +7,6 @@ import hmac
 import json
 import re
 import secrets
-import socket
 import threading
 import time
 from http.server import BaseHTTPRequestHandler
@@ -22,6 +21,7 @@ from .county_admin_validation import editor_validation_errors
 from .county_profiles import county_identities
 from .dashboard import _BoundedThreadingHTTPServer, _dashboard_auth, _validated_content_length
 from .storage import LocalStorage, StorageConflictError
+from .transport import drain_unread_request as _drain_unread_request
 
 _HOST = "127.0.0.1"
 _MAX_BODY = 256 * 1024
@@ -33,29 +33,6 @@ _STORE_FAILURES = (OSError, ValueError, StorageConflictError)
 # Absolute per-request deadlines enforced by the editor's HTTP server.
 _HOSTED_REQUEST_TIMEOUT = 50
 _LOCAL_REQUEST_TIMEOUT = 10
-_UNREAD_BODY_DRAIN_BYTES = 1024 * 1024
-_UNREAD_BODY_DRAIN_SECONDS = 1.0
-
-
-def _drain_unread_request(connection) -> None:
-    """Let the client read an early rejection before the socket closes.
-
-    Closing a socket with unread request bytes makes Windows (and some other
-    stacks) send a reset, which can discard a 403/413/415 response the client has
-    not read yet. Half-close our side, then discard a bounded amount of input.
-    """
-    try:
-        connection.shutdown(socket.SHUT_WR)
-        connection.settimeout(_UNREAD_BODY_DRAIN_SECONDS)
-        deadline = time.monotonic() + _UNREAD_BODY_DRAIN_SECONDS
-        remaining = _UNREAD_BODY_DRAIN_BYTES
-        while remaining > 0 and time.monotonic() < deadline:
-            chunk = connection.recv(min(65536, remaining))
-            if not chunk:
-                break
-            remaining -= len(chunk)
-    except OSError:
-        pass
 _ASSETS = {
     "/": ("county_admin.html", "text/html; charset=utf-8"),
     "/county-admin.css": ("county_admin.css", "text/css; charset=utf-8"),

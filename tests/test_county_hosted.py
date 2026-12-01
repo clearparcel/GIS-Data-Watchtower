@@ -17,6 +17,8 @@ from clearparcel.datawatch.county_directory_store import CountyDirectoryStore
 from clearparcel.datawatch.county_scanner import ClamdScanner
 from clearparcel.datawatch.county_scanner_service import RunScannerClient, create_scanner_server, wait_for_scanner, serve_county_scanner
 from clearparcel.datawatch.storage import LocalStorage
+from clearparcel.datawatch.transport import drain_unread_request
+from loopback_fixtures import running_http_server
 
 
 ORIGIN = "https://admin-staging.example.org"
@@ -48,33 +50,27 @@ class HostedAuthTests(unittest.TestCase):
             root = Path(scratch)
             store = CountyDirectoryStore(LocalStorage(root / "private"), LocalStorage(root / "public"))
             auth = self.auth(lambda *_: {"iss": ISSUER, "sub": "editor-sub"})
-            with create_county_admin_server(store, port=0, hosted_auth=auth) as server:
-                worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
-                worker.start()
-                try:
-                    def request(method, path, headers, body=None):
-                        conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
-                        try:
-                            conn.request(method, path, body, headers)
-                            response = conn.getresponse()
-                            return response.status, json.loads(response.read())
-                        finally:
-                            conn.close()
-                    host = {"Host": "admin-staging.example.org"}
-                    self.assertEqual(request("GET", "/api/counties", {**host, "X-Goog-Authenticated-User-Email": "fake"})[0], 403)
-                    iap = {**host, "X-Goog-IAP-JWT-Assertion": "verified-fixture"}
-                    status, body = request("GET", "/api/counties", iap)
-                    self.assertEqual(status, 200)
-                    self.assertEqual(body["monitoring_profiles"], ["cloud"])
-                    mutation = {**iap, "Content-Type": "application/json", "X-Watchtower-CSRF": body["csrf_token"]}
-                    path = "/api/counties/aitkin"
-                    payload = json.dumps({"draft": {"fips": "27001", "policy": {"text": "Synthetic public"}},
-                                          "expected_revision": 0, "request_id": "staging-fixture"})
-                    self.assertEqual(request("POST", path, {**mutation, "Origin": "http://admin-staging.example.org"}, payload)[0], 403)
-                    self.assertEqual(request("POST", path, {**mutation, "Origin": ORIGIN}, payload)[1]["status"], "published")
-                finally:
-                    server.shutdown()
-                    worker.join(3)
+            with running_http_server(create_county_admin_server(store, port=0, hosted_auth=auth)) as server:
+                def request(method, path, headers, body=None):
+                    conn = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=15)
+                    try:
+                        conn.request(method, path, body, headers)
+                        response = conn.getresponse()
+                        return response.status, json.loads(response.read())
+                    finally:
+                        conn.close()
+                host = {"Host": "admin-staging.example.org"}
+                self.assertEqual(request("GET", "/api/counties", {**host, "X-Goog-Authenticated-User-Email": "fake"})[0], 403)
+                iap = {**host, "X-Goog-IAP-JWT-Assertion": "verified-fixture"}
+                status, body = request("GET", "/api/counties", iap)
+                self.assertEqual(status, 200)
+                self.assertEqual(body["monitoring_profiles"], ["cloud"])
+                mutation = {**iap, "Content-Type": "application/json", "X-Watchtower-CSRF": body["csrf_token"]}
+                path = "/api/counties/aitkin"
+                payload = json.dumps({"draft": {"fips": "27001", "policy": {"text": "Synthetic public"}},
+                                      "expected_revision": 0, "request_id": "staging-fixture"})
+                self.assertEqual(request("POST", path, {**mutation, "Origin": "http://admin-staging.example.org"}, payload)[0], 403)
+                self.assertEqual(request("POST", path, {**mutation, "Origin": ORIGIN}, payload)[1]["status"], "published")
 
     def test_hosted_storage_requires_distinct_explicit_buckets(self):
         values = {"K_SERVICE": "county-admin-stage", "WATCHTOWER_COUNTY_PRIVATE_BUCKET": "private-stage",
@@ -182,26 +178,48 @@ class ClamdScannerTests(unittest.TestCase):
             if raw == b"failure":
                 raise OSError("synthetic private diagnostic")
             return raw == b"clean fixture"
-        with create_scanner_server(0, scan, host="127.0.0.1") as server:
-            worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})
-            worker.start()
-            try:
-                for data, media, expected in [
-                    (b"clean fixture", "application/octet-stream", (200, b"clean")),
-                    (b"virus fixture", "application/octet-stream", (200, b"rejected")),
-                    (b"failure", "application/octet-stream", (503, b"")),
-                    (b"clean fixture", "text/plain", (415, b"")),
-                ]:
-                    connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=3)
-                    try:
-                        connection.request("POST", "/scan", data, {"Content-Type": media})
-                        response = connection.getresponse()
-                        self.assertEqual((response.status, response.read()), expected)
-                    finally:
-                        connection.close()
-            finally:
-                server.shutdown()
-                worker.join(3)
+        with running_http_server(create_scanner_server(0, scan, host="127.0.0.1")) as server:
+            for data, media, expected in [
+                (b"clean fixture", "application/octet-stream", (200, b"clean")),
+                (b"virus fixture", "application/octet-stream", (200, b"rejected")),
+                (b"failure", "application/octet-stream", (503, b"")),
+                (b"clean fixture", "text/plain", (415, b"")),
+            ]:
+                connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=15)
+                try:
+                    connection.request("POST", "/scan", data, {"Content-Type": media})
+                    response = connection.getresponse()
+                    self.assertEqual((response.status, response.read()), expected)
+                finally:
+                    connection.close()
+
+    def test_scanner_early_rejection_preserves_415_with_unread_body(self):
+        scanned = []
+        body = b"x" * 200_000
+        with patch("clearparcel.datawatch.county_scanner_service.drain_unread_request",
+                   wraps=drain_unread_request) as drain, running_http_server(create_scanner_server(
+                       0, lambda raw: scanned.append(raw) or True, host="127.0.0.1")) as server:
+            head = (f"POST /scan HTTP/1.1\r\nHost: 127.0.0.1:{server.server_port}\r\n"
+                    f"Content-Type: text/plain\r\nContent-Length: {len(body)}\r\n"
+                    "Connection: close\r\n\r\n").encode()
+            with socket.create_connection(("127.0.0.1", server.server_port), timeout=3) as client:
+                client.sendall(head)
+                try:
+                    client.sendall(body)
+                except OSError:
+                    # A rejected request may be interrupted; its 415 must remain readable.
+                    pass
+                threading.Event().wait(0.3)
+                received = b""
+                while chunk := client.recv(65536):
+                    received += chunk
+            headers, payload = received.split(b"\r\n\r\n", 1)
+            self.assertTrue(headers.startswith(b"HTTP/1.0 415"), headers[:40])
+            self.assertIn(b"Content-Length: 0", headers)
+            self.assertEqual(payload, b"")
+        self.assertEqual(scanned, [])
+        drain.assert_called_once()
+
 
 
 class ScannerStartupTests(unittest.TestCase):
