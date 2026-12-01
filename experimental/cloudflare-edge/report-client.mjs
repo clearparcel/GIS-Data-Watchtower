@@ -3,6 +3,10 @@
 import {AUDIENCE,boundedJson} from "./report-auth.mjs";
 import {projectQuery} from "./monitor-keyless.mjs";
 const names=["minute","day","results","rotation"];
+const VALIDATION_HOLD_MS=1000;
+class FutureReportTime extends Error{
+ constructor(message,latest){super(message);this.latest=latest;}
+}
 const keys=(x,k)=>x!==null&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).length===k.length&&k.every(y=>Object.hasOwn(x,y));
 function timestamp(s){
  if(typeof s!=="string"||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s))throw Error("timestamp");
@@ -11,13 +15,15 @@ function timestamp(s){
 export function validateReport(r,{slot,now}){
  if(!keys(r,["version","scope","slot","started_at","queries"])||r.version!==1||r.scope!=="staging"||r.slot!==slot||!keys(r.queries,names))throw Error("envelope");
  const start=timestamp(r.started_at);
- if(Math.floor(start/300000)!==slot||start>now||now-start>30000)throw Error("stale report");
+ if(!Number.isSafeInteger(now)||Math.floor(start/300000)!==slot||now-start>30000)throw Error("stale report");
+ let latest=start;
  const output={};
  for(const name of names){
   const q=r.queries[name];
   if(keys(q,["ok"])&&q.ok===false){output[name]={ok:false};continue;}
   if(!keys(q,["ok","rows","read_at","data"])||q.ok!==true||!Array.isArray(q.data)||q.data.length>64||q.rows!==q.data.length)throw Error("query");
-  const read=timestamp(q.read_at);if(read<start||read>now||read-start>13000)throw Error("read time");
+  const read=timestamp(q.read_at);if(read<start||read-start>13000)throw Error("read time");
+  latest=Math.max(latest,read);
   const raw=q.data.map(x=>{
    if(name==="minute"||name==="day"){
     const bucket=name==="minute"?"double4":"double5",units=name==="minute"?"max(double2)":"max(double3)",period=name==="minute"?60000:86400000,window=name==="minute"?3600000:172800000;
@@ -34,7 +40,27 @@ export function validateReport(r,{slot,now}){
   });
   output[name]=projectQuery(name,{rows:q.rows,data:raw},q.read_at);
  }
+ // Validate every field first, but never return a report containing a future timestamp.
+ if(latest>now)throw new FutureReportTime(start>now?"stale report":"read time",latest);
  return output;
+}
+// The receiver may wait once for a small cross-runtime clock difference. Never
+// substitute a remote timestamp or add a tolerance to the validation clock.
+export async function validateReceivedReport(r,{slot,clock=Date.now,deadline}){
+ const received=clock();
+ const validNow=t=>Number.isSafeInteger(t)&&Number.isSafeInteger(deadline)&&t<deadline&&Math.floor(t/300000)===slot;
+ if(!validNow(received))throw Error("deadline");
+ try{return validateReport(r,{slot,now:received});}
+ catch(e){
+  if(!(e instanceof FutureReportTime)||e.latest-received>VALIDATION_HOLD_MS)throw e;
+ }
+ const budget=Math.min(deadline-received,(slot+1)*300000-received);
+ if(budget<=VALIDATION_HOLD_MS)throw Error("deadline");
+ const began=performance.now();
+ await new Promise(resolve=>setTimeout(resolve,VALIDATION_HOLD_MS));
+ const now=clock();
+ if(!validNow(now)||now<received||performance.now()-began>=budget)throw Error("deadline");
+ return validateReport(r,{slot,now});
 }
 function exactEndpoint(value){
  const u=new URL(value);
@@ -57,6 +83,6 @@ export async function pullReport({endpoint,callerEmail,googleToken,slot},{fetche
   const r=await boundedJson(url,{method:"POST",headers:{Authorization:"Bearer "+bearer(mint.data.token)}},{fetcher,ms:remaining(15000)});
   if(r.status===409)return {status:"duplicate"};
   if(r.status!==200)return {status:"unavailable"};
-  return {status:"accepted",queries:validateReport(r.data,{slot,now:clock()})};
+  return {status:"accepted",queries:await validateReceivedReport(r.data,{slot,clock,deadline})};
  }catch{return {status:"unavailable"};}
 }

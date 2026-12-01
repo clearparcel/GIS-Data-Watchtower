@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validateReport,pullReport} from "./report-client.mjs";
+import {validateReport,validateReceivedReport,pullReport} from "./report-client.mjs";
 import {runSample} from "./report-collector.mjs";
 import {AUDIENCE} from "./report-auth.mjs";
 const now=Date.parse("2026-01-01T08:00:30.000Z"),clock=()=>now,iso=new Date(now).toISOString(),slot=Math.floor(now/300000);
@@ -23,6 +23,87 @@ test("strict report validation prevents invalid windows, fields, stale slots and
   r=>r.queries.results={ok:true,rows:1,read_at:iso,data:[{blob1:"unknown",estimated_count:1}]},
   r=>r.queries.minute.read_at=new Date(now+1).toISOString()
  ]){const r=structuredClone(report);alter(r);assert.throws(()=>validateReport(r,{slot,now}));}
+});
+function futureReport(start=now,lead=429,which="day"){
+ const r=structuredClone(report);
+ r.started_at=new Date(start).toISOString();r.slot=Math.floor(start/300000);
+ for(const q of Object.values(r.queries))if(q.ok)q.read_at=r.started_at;
+ r.queries[which].read_at=new Date(start+lead).toISOString();
+ return r;
+}
+test("strict report validation rejects future start and query completion without tolerance",()=>{
+ assert.throws(()=>validateReport(futureReport(now,1),{slot,now}),/read time/);
+ assert.throws(()=>validateReport(futureReport(now+1,0),{slot,now}),/stale report/);
+ assert.throws(()=>validateReport(report,{slot,now:NaN}),/stale report/);
+});
+test("received report waits once, then uses the actual local clock and complete strict validation",async t=>{
+ let local=now,waits=0;
+ t.mock.method(globalThis,"setTimeout",(fn,ms)=>{assert.equal(ms,1000);waits++;queueMicrotask(()=>{local+=1000;fn();});});
+ const r=futureReport(now-290,719); // observed pattern: query completion 429 ms ahead
+ r.queries.minute.read_at=new Date(now+281).toISOString();
+ r.queries.rotation.read_at=new Date(now+191).toISOString();
+ r.queries.rotation.data[0].last_new_rotation=r.started_at;
+ r.queries.results={ok:true,rows:0,read_at:new Date(now+337).toISOString(),data:[]};
+ assert.throws(()=>validateReport(r,{slot,now:local}),/read time/);
+ const q=await validateReceivedReport(r,{slot,clock:()=>local,deadline:now+3000});
+ assert.equal(waits,1);assert.equal(local,now+1000);assert.ok(Object.values(q).every(x=>x.ok));
+ await validateReceivedReport(report,{slot,clock:()=>local,deadline:now+3000});
+ assert.equal(waits,1);
+});
+test("no hold for malformed, over-window, excessive future, stale or insufficient-budget reports",async t=>{
+ let waits=0;
+ t.mock.method(globalThis,"setTimeout",()=>{waits++;assert.fail("must not wait");});
+ const cases=[
+  [futureReport(now,1001),now,now+5000],
+  [futureReport(now+1001,0),now,now+5000],
+  [futureReport(now-31000,1),now,now+5000],
+  [futureReport(now,429),now,now+1000],
+  [futureReport(now,429),now,now],
+  [futureReport(now,429),now,NaN],
+  [futureReport(now,429),now+300000,now+305000],
+ ];
+ const malformed=futureReport(now,429);malformed.queries.rotation.data[0].raw="unexpected";
+ cases.push([malformed,now,now+5000]);
+ const impossible=futureReport(now,429);impossible.queries.rotation.read_at=new Date(now-1).toISOString();
+ cases.push([impossible,now,now+5000]);
+ const tooLong=futureReport(now-13000,13001);cases.push([tooLong,now,now+5000]);
+ const laterFuture=futureReport(now,429);laterFuture.queries.rotation.read_at=new Date(now+1001).toISOString();
+ cases.push([laterFuture,now,now+5000]);
+ const edge=(slot+1)*300000-500,nearBoundary=futureReport(edge,400);cases.push([nearBoundary,edge,edge+5000]);
+ for(const [r,local,deadline] of cases)await assert.rejects(validateReceivedReport(r,{slot,clock:()=>local,deadline}));
+ assert.equal(waits,0);
+});
+test("a single hold fails closed on frozen/backward clocks, expired deadlines, slot rollover and aging",async t=>{
+ let local=now,next=now,waits=0;
+ t.mock.method(globalThis,"setTimeout",(fn,ms)=>{assert.equal(ms,1000);waits++;queueMicrotask(()=>{local=next;fn();});});
+ for(const [after,deadline] of [[now,now+3000],[now-1,now+3000],[now+3000,now+3000],[(slot+1)*300000,now+300000]]){
+  local=now;next=after;await assert.rejects(validateReceivedReport(futureReport(now,429),{slot,clock:()=>local,deadline}));
+ }
+ // A forward clock adjustment can age an otherwise valid report out.
+ local=now;next=now+30001;
+ await assert.rejects(validateReceivedReport(futureReport(now,429),{slot,clock:()=>local,deadline:now+60000}),/stale report/);
+ assert.equal(waits,5);
+});
+test("real timer holds once and validates against a moving receiver clock",async()=>{
+ const began=performance.now(),clock=()=>now+Math.floor(performance.now()-began);
+ const r=futureReport(now,429);
+ assert.throws(()=>validateReport(r,{slot,now:clock()}),/read time/);
+ const result=await validateReceivedReport(r,{slot,clock,deadline:now+5000});
+ assert.ok(performance.now()-began>=950);
+ assert.equal(result.day.ok,true);
+});
+test("pullReport holds a valid HTTP response locally without repeating mint or report requests",async t=>{
+ let local=now,waits=0,calls=0;const nativeTimer=globalThis.setTimeout;
+ t.mock.method(globalThis,"setTimeout",(fn,ms,...args)=>{
+  if(ms===1000){waits++;queueMicrotask(()=>{local+=1000;fn(...args);});return;}
+  return nativeTimer(fn,ms,...args);
+ });
+ const target={endpoint:scope.reportEndpoint,callerEmail:scope.reportCallerEmail,googleToken:"fixture-access",slot};
+ const r=await pullReport(target,{clock:()=>local,deadline:now+5000,fetcher:async url=>{
+  calls++;if(url.startsWith("https://iamcredentials.googleapis.com/"))return Response.json({token:"fixture.signed.token"});
+  assert.equal(url,scope.reportEndpoint);return Response.json(futureReport(now,429));
+ }});
+ assert.equal(r.status,"accepted");assert.equal(calls,2);assert.equal(waits,1);
 });
 function fixture(status=200){
  const calls=[];
