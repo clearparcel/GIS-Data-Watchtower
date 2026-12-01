@@ -1,5 +1,7 @@
 # Keyless report transport review remediation - November 30, 2026
 
+**Latest checkpoint:** See the [hosted acceptance and HTTP framing correction record](2026-11-30-keyless-report-hosted-acceptance.md). The evidence below is historical where superseded.
+
 **NO-GO for hosted acceptance, merge, deployment, DNS cutover or retirement.**
 The supported production release remains v0.6.3. PR #294 remains draft and unmerged. The independent remediation review is complete; remote CI and hosted acceptance are separate gates.
 

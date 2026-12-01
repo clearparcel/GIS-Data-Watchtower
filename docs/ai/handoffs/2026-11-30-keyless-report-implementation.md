@@ -1,5 +1,7 @@
 # Watchtower keyless report transport implementation - November 30, 2026
 
+**Latest checkpoint:** See the [hosted acceptance and HTTP framing correction record](2026-11-30-keyless-report-hosted-acceptance.md). The evidence below is historical where superseded.
+
 **Superseding checkpoint (November 30 Central):** The initial reviewer-access blocker below was resolved; the original review and the independent review of four remediation categories are complete. See the [current remediation review handoff](2026-11-30-keyless-report-review-remediation.md) for verified results and remaining remote CI and hosted acceptance gates. Historical verification notes below are preserved for provenance.
 
 **NO-GO for deployment or cutover.** Owner approved the isolated Google-side

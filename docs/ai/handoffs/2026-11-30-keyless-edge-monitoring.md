@@ -1,5 +1,7 @@
 # Watchtower edge migration continuation - November 30, 2026
 
+**Latest checkpoint:** See the [hosted acceptance and HTTP framing correction record](2026-11-30-keyless-report-hosted-acceptance.md). The evidence below is historical where superseded.
+
 **Superseding checkpoint (November 30 Central):** The authenticated keyless report transport is now implemented and its remediation review is complete at `b225d56d8a4817482488dd5e8f82ecc0df1abfd7`. See the [current remediation handoff](2026-11-30-keyless-report-review-remediation.md) for the exact review results and next gates. The earlier implementation/design status and next-task steps below are historical; do not redesign or repeat completed review work. Resolve the current draft PR head and fresh CI first, then prepare the isolated hosted acceptance plan. Separate operational approvals still apply.
 
 **Status: NO-GO for production cutover.** The supported deployed release is v0.6.3. The v0.6.4 candidate is draft [PR #294](https://github.com/clearparcel/GIS-Data-Watchtower/pull/294), branch `feat/cloudflare-keyless-edge-canary`, based on `0686a08491452f5d648cd8569d0dd6dbfed52492`. The last reviewed implementation head before this documentation-only update is `ddc78dce88ff25032090fde1879a7a27de99903e`. The current PR head must be resolved from GitHub before further work; this record does not claim the documentation commit has already passed CI.
