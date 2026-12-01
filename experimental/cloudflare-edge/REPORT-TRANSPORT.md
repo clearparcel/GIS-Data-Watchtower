@@ -20,7 +20,12 @@ The Google-side code mints an identity token for a dedicated report-only service
 account using runtime metadata credentials and the IAM Credentials API. The
 collector's endpoint is configured exactly, HTTPS workers.dev only for isolated
 staging. It validates a bounded projected response, schema, scope, slot,
-timestamps, row limits and allowed fields. No redirects or retries. Separate
+timestamps, row limits and allowed fields. An otherwise valid report with a latest
+timestamp at most 1,000 ms ahead of the receiver may be held once for 1,000 ms
+only within the original deadline and slot. It then undergoes complete strict
+validation against the actual local clock; no future timestamp tolerance or
+clock adjustment, and no network retry. Invalid, excessively future, stale or
+over-budget responses fail closed. No redirects or retries. Separate
 Google Logging and health observations run concurrently. A log view scoped to
 the exact refresh job is required; no project-wide log-read fallback. Failed
 reports become unknown; a confirmed duplicate does not write a sample.
