@@ -51,3 +51,37 @@ test("watermark rejects concurrent duplicate and future or old slots",async()=>{
  assert.deepEqual((await Promise.all([call(current),call(current)])).map(r=>r.status).sort(),[200,409]);
  assert.equal((await call(current-1)).status,409);assert.equal((await call(current+1)).status,409);
 });
+
+test("wire-framed empty POST reaches authentication; ambiguous and nonempty framing fail closed",async()=>{
+ const base="https://fixture.invalid/v1/report";
+ const e={REPORT_ACTIVE:"true"};
+ const req=(headers={},body)=>new Request(base,{method:"POST",headers,...(body===undefined?{}:{body,duplex:"half"})});
+ const closed=()=>new ReadableStream({start(c){c.close();}});
+ assert.equal((await report(req({"Content-Length":"0"},closed()),e)).status,401);
+ assert.equal((await report(req({"Content-Length":"0"}),e)).status,401);
+ assert.equal((await report(req({},closed()),e)).status,404);
+ assert.equal((await report(req({"Content-Length":"1"}),e)).status,404);
+ assert.equal((await report(req({"Transfer-Encoding":"chunked"}),e)).status,404);
+ assert.equal((await report(req({"Content-Length":"0","Transfer-Encoding":"chunked"},closed()),e)).status,404);
+ assert.equal((await report(req({"Content-Length":"0"},new Uint8Array([1])),e)).status,404);
+ let cancelled=0;
+ const stalled=new ReadableStream({cancel(){cancelled++;}});
+ assert.equal((await report(req({"Content-Length":"0"},stalled),e)).status,404);
+ assert.equal(cancelled,1);
+});
+
+test("authenticated wire-framed empty POST reaches exactly four queries; body bytes do not",async()=>{
+ let queries=0,attempts=0,rates=0,certs=0;
+ const e={...env,REPORT_ACTIVE:"true",EDGE_DATASET:"fixture_edge",REFRESH_DATASET:"fixture_refresh",
+ REPORT_LIMIT:{limit:async()=>{rates++;return {success:true};}},REPORT_SLOT:{idFromName:x=>x,get:()=>({fetch:async()=>{attempts++;return new Response(null,{status:200});}})},
+ ANALYTICS_SQL:{query:async()=>{queries++;return {rows:0,data:[]};}}};
+ const auth="Bearer "+await signed();
+ const headers={authorization:auth,"CF-Connecting-IP":"192.0.2.1","Content-Length":"0"};
+ const request=body=>new Request("https://fixture.invalid/v1/report",{method:"POST",headers,body,duplex:"half"});
+ const keyFetch=async(url)=>{certs++;return fetcher(url);};
+ assert.equal((await report(request(new Uint8Array([1])),e,{clock,fetcher:keyFetch})).status,404);
+ assert.deepEqual([rates,attempts,queries,certs],[0,0,0,0]);
+ const r=await report(request(new ReadableStream({start(c){c.close();}})),e,{clock,fetcher:keyFetch});
+ assert.equal(r.status,200);
+ assert.equal(queries,4);assert.equal(attempts,1);assert.equal(rates,1);
+});

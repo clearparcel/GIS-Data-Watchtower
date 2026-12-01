@@ -1,6 +1,27 @@
 import {verifyReportToken} from "./report-auth.mjs";
 import {collectKeyless} from "./monitor-keyless.mjs";
 const reply=(code,data)=>Response.json(data,{status:code,headers:{"Cache-Control":"no-store"}});
+async function emptyReportBody(request){
+ // Workerd exposes even a zero-length HTTP POST as a readable stream.
+ // Require unambiguous framing and verify EOF, never trust a header alone.
+ const length=request.headers.get("content-length");
+ if(request.headers.has("transfer-encoding")||(length!==null&&length!=="0"))return false;
+ if(request.body===null)return true;
+ if(length!=="0")return false;
+ let reader,timer;
+ try{
+  reader=request.body.getReader();
+  const first=await Promise.race([reader.read(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),250);})]);
+  return first?.done===true;
+ }catch{return false;}
+ finally{
+  clearTimeout(timer);
+  if(reader){
+   try{void reader.cancel().catch(()=>{});}catch{}
+   try{reader.releaseLock();}catch{}
+  }
+ }
+}
 export class ReportSlot {
  constructor(state){this.state=state;}
  async fetch(request){
@@ -17,7 +38,7 @@ export class ReportSlot {
 }
 export async function report(request,env,{clock=Date.now,fetcher=fetch}={}){
  const u=new URL(request.url);
- if(request.method!=="POST"||u.pathname!=="/v1/report"||u.search||request.body!==null)return reply(404,{});
+ if(request.method!=="POST"||u.pathname!=="/v1/report"||u.search||!await emptyReportBody(request))return reply(404,{});
  if(env.REPORT_ACTIVE!=="true")return reply(503,{});
  const auth=request.headers.get("authorization")??"";
  if(!auth.startsWith("Bearer ")||auth.length>8199)return reply(401,{});
