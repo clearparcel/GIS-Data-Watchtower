@@ -1,6 +1,6 @@
 # Isolated Cloud Run collector acceptance plan
 
-Status: prepared only; no cloud collector deployed. Production remains v0.6.3, and PR #294 remains draft. The accepted report exchange was tested at exact published runtime head `d6b805f697867618b2874d105b5a177d8f39619f`; CI 1117 passed seven jobs.
+Status: prepared only; no cloud collector deployed. Production remains v0.6.3, and PR #294 remains draft. The accepted report exchange was tested at exact published runtime head `d6b805f697867618b2874d105b5a177d8f39619f`; CI 1117 passed seven jobs. Documentation-only descendant `2b50f22634cf6d80f953f5598f020928a70d4557` subsequently passed all seven jobs in CI 1118; no runtime changes.
 
 ## Completed transport gate
 
