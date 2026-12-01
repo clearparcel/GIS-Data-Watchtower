@@ -488,6 +488,47 @@ test("public result telemetry distinguishes bounded admission outcomes and sampl
 });
 
 
+test("hashed assets preserve immutable cache headers on revalidation", async () => {
+  const originalFetch = globalThis.fetch;
+  const issuedAt = Math.floor(Date.now() / 1000);
+  const record = {token:"fixture",aud:env.ORIGIN,sub:env.INVOKER_SUB,iat:issuedAt,exp:issuedAt+1800};
+  const fixture = {
+    ...env,
+    PUBLIC_LIMIT:{limit:async()=>({success:true})},
+    IDENTITY:{idFromName:()=>1,get:()=>({fetch:async()=>Response.json(record)})},
+  };
+  const asset = "/assets/watchtower-logo-123456abcdef.webp";
+  const immutable = "public, max-age=31536000, immutable";
+  const etag = '"123456abcdef"';
+  try {
+    for (const [path,status,expected] of [
+      [asset,200,immutable],
+      [asset,304,immutable],
+      [asset,404,"no-store"],
+      ["/api/summary",304,"no-store"],
+    ]) {
+      globalThis.fetch = async (url,options) => {
+        assert.equal(url,env.ORIGIN+path);
+        assert.equal(options.headers.get("If-None-Match"),etag);
+        return new Response(status===304?null:"fixture",{
+          status,headers:{"Cache-Control":immutable,"ETag":etag},
+        });
+      };
+      const response = await worker.fetch(new Request("https://edge.example.invalid"+path,{
+        headers:{"CF-Connecting-IP":"192.0.2.1","If-None-Match":etag},
+      }),fixture);
+      assert.equal(response.status,status);
+      assert.equal(response.headers.get("ETag"),etag);
+      assert.equal(response.headers.get("Cache-Control"),expected,path+" "+status);
+      if (status===304) assert.equal(response.body,null);
+      else await response.body.cancel();
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
 test("simultaneous identical verified refreshes count only one new rotation", {timeout:3000},async()=>{
  const old=globalThis.fetch,t=Math.floor(Date.now()/1000),points=[];
  const token=await jwt({iat:t-5,exp:t+3500});

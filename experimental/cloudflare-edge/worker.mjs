@@ -438,7 +438,8 @@ export default {async fetch(request,env){
     outgoing.set("X-Content-Type-Options","nosniff");
     for(const [name,value] of Object.entries(EDGE_SECURITY))outgoing.set(name,value);
     // Keep dynamic responses fresh; only the application's immutable brand assets may cache.
-    if(!u.pathname.startsWith("/assets/")||!upstream.ok)outgoing.set("Cache-Control","no-store");
+    const cacheableAsset = u.pathname.startsWith("/assets/") && (upstream.ok || upstream.status === 304);
+    if (!cacheableAsset) outgoing.set("Cache-Control", "no-store");
     outgoing.set("X-Robots-Tag","noindex, nofollow"); // canary only; review before production
     const status=upstream.status;
     const reason=status===304?"upstream_304":status>=200&&status<300?"upstream_2xx":
