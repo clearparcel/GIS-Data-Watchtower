@@ -1,5 +1,9 @@
 # Project status
 
+## December 6 county research update (development only)
+
+Initial research corrections and outstanding approval mapping are recorded in the [December 6 implementation ledger](docs/county-research-update-2026-12-06.md). Roseau remains open. No production release or monitoring configuration change is claimed.
+
 ## v0.6.3 security release candidate — not deployed
 
 The standalone container remediation in [PR #295](https://github.com/clearparcel/GIS-Data-Watchtower/pull/295) is merged and its merged-source CI passed. The next release refreshes the Zstandard, XML and OpenSSL runtime libraries. Versioned release CI, image validation and staging acceptance remain required. Production remains v0.6.2; Cloudflare migration PR #294 is not part of this release. See [release candidate notes](docs/release-v0.6.3.md).

@@ -128,9 +128,10 @@ class ParcelAccessSchemaTests(unittest.TestCase):
                 category = record['source_inventory'][key]
                 with self.subTest(county=record['county'], category=key):
                     self.assertNotEqual(category['review_status'], 'pending')
-                    self.assertEqual(category['review_date'],
-                                     '2026-11-05' if record['county'] == 'Washington' and key == 'county_arcgis_rest'
-                                     else '2026-10-06')
+                    # Reviews are independently dated and must not be pinned to the first audit.
+                    import datetime as dt
+                    self.assertEqual(dt.date.fromisoformat(category['review_date']).isoformat(), category['review_date'])
+                    self.assertGreaterEqual(category['review_date'], '2026-10-06')
                     self.assertTrue(category['evidence'])
                     self.assertTrue(set(category['evidence']) <= urls)
                     if category['review_status'] == 'blocked':
@@ -335,7 +336,12 @@ class ParcelAccessSchemaTests(unittest.TestCase):
             record = records[name]
             self.assertEqual(record["county_direct_classification"], "fee-based-parcel-data")
             self.assertFalse(record["usable_direct_machine_readable_source"])
-            self.assertTrue(record["download_or_service_url"])
+            if name == "Brown":
+                self.assertIsNone(record["download_or_service_url"])
+                self.assertEqual(record["monitoring"]["reply"], "declined")
+                self.assertEqual(record["source_inventory"]["county_arcgis_rest"]["sources"], [])
+            else:
+                self.assertTrue(record["download_or_service_url"])
             self.assertTrue(record["fee_policy_url"])
             self.assertTrue(record["parcel_dataset_fee"])
 
@@ -343,7 +349,9 @@ class ParcelAccessSchemaTests(unittest.TestCase):
         records = load_parcel_access()
         direct = [r for r in records.values() if r["usable_direct_machine_readable_source"]]
         self.assertTrue(direct)
-        self.assertTrue(all(r["county_direct_classification"] == "free-parcel-data" for r in direct))
+        self.assertTrue(all(r["county_direct_classification"] == "free-parcel-data" for r in direct if r["research_complete"]))
+        self.assertEqual({r["county"] for r in direct if not r["research_complete"]}, {"Roseau"})
+        self.assertIsNone(records["Roseau"]["county_direct_classification"])
         self.assertTrue(all(r["monitoring"]["decision"] in {"candidate-low-frequency", "not-assessed", "hold-for-terms"} for r in direct))
         for record in direct:
             if record["monitoring"]["decision"] == "hold-for-terms":

@@ -297,6 +297,8 @@ class CountyPermission:
         if permission.get("stop_requested"):
             return "Checking paused. This county asked Watchtower to stop."
         if permission.get("terms_decision") == "hold-for-terms":
+            if permission.get("reply") == "declined":
+                return "County-direct parcel checks are paused: the provider declined monitoring permission."
             return "County-direct parcel checks are paused until terms are settled."
         if permission.get("terms_decision") == "not-appropriate":
             return "County-direct parcel checks are paused by the current monitoring review."

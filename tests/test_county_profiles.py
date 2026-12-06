@@ -300,7 +300,9 @@ class CountyProfilesTests(unittest.TestCase):
     def test_original_inventory_batch_preserves_fee_viewer_and_holds(self):
         research = load_parcel_access()
         self.assertEqual(research['Winona']['county_direct_classification'], 'fee-based-parcel-data')
-        self.assertEqual(research['Cottonwood']['county_direct_classification'], 'parcel-viewer-only')
+        self.assertIsNone(research['Cottonwood']['county_direct_classification'])
+        self.assertFalse(research['Cottonwood']['research_complete'])
+        self.assertEqual(research['Cottonwood']['monitoring']['decision'], 'not-appropriate')
         brown = research['Brown']
         self.assertEqual(brown['county_direct_classification'], 'fee-based-parcel-data')
         self.assertEqual(brown['parcel_dataset_fee'], '$697')
@@ -312,22 +314,38 @@ class CountyProfilesTests(unittest.TestCase):
             for category in INVENTORY_CATEGORIES:
                 self.assertNotEqual(research[name]['source_inventory'][category]['review_status'], 'pending')
 
-    def test_brown_fee_hold_retains_exact_observed_source_join(self):
+    def test_brown_refusal_withdraws_approved_source_link_and_keeps_hold(self):
         source_id = 'mn-brown-parcels-direct'
         state = {'sources': {source_id: {'id': source_id, 'county_slug': 'brown',
             'category': 'Parcels', 'adapter': 'arcgis_layer', 'status': 'ok',
             'checked_at': STAMP, 'last_success_at': STAMP, 'feature_count': 42}}}
+        research = load_parcel_access()
         profile = compose(state)['brown']
-        source = profile['county_arcgis_rest']['sources'][0]
         self.assertEqual(profile['access']['public_classification'], 'FEE BASED')
         self.assertEqual(profile['access']['monitoring_decision'], 'hold-for-terms')
-        self.assertEqual(source['monitored_source_id'], source_id)
-        self.assertEqual(source['feature_count'], 42)
-        # The observation is kept as history, but a held county-direct source is
-        # not an active monitoring path (review of ff9f9a7, finding 11).
+        self.assertEqual(profile['county_arcgis_rest']['availability'], 'unknown')
+        self.assertEqual(research['Brown']['source_inventory']['county_arcgis_rest']['sources'], [])
+        for source in profile['county_arcgis_rest']['sources']:
+            self.assertEqual(source['approved_public_links'], [])
+            self.assertIsNone(source['inventory_id'])
+        self.assertEqual(research['Brown']['monitoring']['contacted_date'], '2026-10-23')
+        self.assertEqual(research['Brown']['monitoring']['reply'], 'declined')
+        self.assertEqual(research['Brown']['monitoring']['scope'], 'none')
+        self.assertFalse(research['Brown']['monitoring'].get('stop_requested', False))
         self.assertFalse(profile['monitoring']['active'])
         self.assertNotIn('county-direct', profile['monitoring']['paths'])
         self.assertFalse(profile['research']['complete'])
+
+    def test_december_review_keeps_unresolved_classifications_open(self):
+        research = load_parcel_access()
+        for name in ('Cottonwood', 'Kittson', 'Roseau'):
+            self.assertFalse(research[name]['research_complete'])
+            self.assertIsNone(research[name]['county_direct_classification'])
+        # Reopening Roseau research does not itself change runtime eligibility.
+        self.assertEqual(research['Roseau']['monitoring']['decision'], 'candidate-low-frequency')
+        self.assertEqual(research['Douglas']['monitoring']['decision'], 'not-assessed')
+        self.assertTrue(research['Douglas']['research_complete'])
+        self.assertIsNone(research['Douglas']['source_inventory']['county_arcgis_rest']['sources'][0].get('monitored_source_id'))
 
     def test_hub_download_and_rest_share_one_observation(self):
         source_id = 'mn-hubbard-parcels-direct'
