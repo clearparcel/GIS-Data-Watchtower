@@ -86,6 +86,62 @@ class EndpointReconciliationTests(unittest.TestCase):
         sid, hosted = state('koochiching', KOOCH)
         self.assertEqual(CountyPermission.display(sanitize_public_render_state(hosted)['sources'][sid], stopped)[0], 'paused')
 
+    def test_roseau_new_source_attaches_to_atlas_only_after_exact_match(self):
+        from clearparcel.datawatch.county_monitoring import build_county_monitoring_sources
+        from clearparcel.datawatch.county_profiles import county_identities
+        from clearparcel.datawatch.aggregate import merge_states
+        from tests.test_county_monitoring import draft
+        from clearparcel.datawatch import watch
+        from unittest.mock import patch
+        county = county_identities()['roseau']
+        research = load_parcel_access()
+        preferred, secondary = research['Roseau']['source_inventory']['county_arcgis_rest']['sources']
+        url = preferred['approved_public_links'][0]['href']
+        value = draft('roseau')  # synthetic, not a production approval or persisted editor record
+        method = value['access']['parcel_polygons']['methods'][0]
+        method['url'] = url
+        method['monitoring']['county_permission'] = {'reply': 'none'}
+        method['monitoring']['terms_reviewed_on'] = '2026-12-07'
+        method['monitoring']['terms_url'] = research['Roseau']['fee_policy_url']
+        new, = build_county_monitoring_sources(county, value)
+        self.assertTrue(new['id'].startswith('county-roseau-'))
+        self.assertNotEqual(new['id'], 'mn-roseau-parcels-direct')
+        self.assertIsNone(CountyPermission.skip_reason(new, CountyPermission.from_record(research['Roseau'])))
+        self.assertEqual(new['monitoring_approval']['county_permission']['reply'], 'none')
+        self.assertFalse(set(new).intersection(CountyPermission.EXTRA_QUERIES))
+        limited = CountyPermission.constrain(new, CountyPermission.from_record(research['Roseau']))
+        meta = {'name': 'Synthetic parcels', 'geometryType': 'esriGeometryPolygon', 'fields': [{'name': 'PIN', 'type': 'esriFieldTypeString'}]}
+        with patch.object(watch, '_json_request', return_value=(meta, {'status': 200})) as metadata, patch.object(watch, '_arcgis_count_query', return_value=17) as count, patch.object(watch, '_request', side_effect=AssertionError('No live provider calls')):
+            result = watch._arcgis_layer(limited, 5)
+        metadata.assert_called_once()
+        count.assert_called_once()
+        self.assertEqual(count.call_args.args[1], '1=1')
+        self.assertEqual(result['feature_count'], 17)
+        old_id = 'mn-roseau-parcels-direct'
+        t0 = dt.datetime(2026, 12, 7, 11, 3, tzinfo=dt.timezone.utc)
+        t1 = t0 + dt.timedelta(days=1)
+        old = {'id': old_id, 'name': 'Former layer', 'county_slug': 'roseau', 'category': 'Parcels', 'adapter': 'arcgis_layer', 'url': 'https://gis.co.roseau.mn.us/arcgis/rest/services/TaxParcels/FeatureServer/0', 'status': 'error', 'feature_count': 42, 'checked_at': t0.isoformat()}
+        incoming = {**new, 'adapter': 'arcgis_layer', 'status': 'ok', 'feature_count': 17, 'checked_at': t1.isoformat(), 'monitoring_review': CountyPermission.public_review(new)}
+        base = merge_states({}, {'generated_at': t0.isoformat(), 'scope': {'type': 'fleet'}, 'sources': {old_id: old}}, 'cloud', now=t0)
+        merged = merge_states(base, {'generated_at': t1.isoformat(), 'scope': {'type': 'fleet'}, 'sources': {new['id']: incoming}, 'skipped_sources': {old_id: 'disabled'}}, 'cloud', now=t1)
+        self.assertNotIn(old_id, merged['sources'])
+        self.assertIn(old_id, merged['retired_sources'])
+        self.assertEqual(merge_states(merged, {'generated_at': t0.isoformat(), 'scope': {'type': 'fleet'}, 'sources': {old_id: old}}, 'cloud', now=t1), merged)
+        public = sanitize_public_render_state(merged)
+        self.assertNotIn(url, json.dumps(public))
+        self.assertEqual(public['sources'][new['id']]['public_inventory_matches'], [preferred['inventory_id']])
+        for version in (merged, public):
+            profile = compose_county_profiles(version, research, now=t1, freshness_policy=FreshnessPolicy())['roseau']
+            rows = profile['county_arcgis_rest']['sources']
+            self.assertEqual(len(rows), 2)
+            self.assertEqual((rows[0]['monitored_source_id'], rows[0]['feature_count']), (new['id'], 17))
+            self.assertIsNone(rows[1]['feature_count'])
+            self.assertEqual(profile['monitoring']['active_parcel_source_count'], 1)
+            self.assertEqual(profile['direct_gac_schema'][0]['status'], 'not-assessed')
+        value['access']['parcel_polygons']['restrictions']['status'] = 'unreviewed'
+        with self.assertRaises(ValueError):
+            build_county_monitoring_sources(county, value)
+
     def test_known_wrong_endpoint_invalidates_other_historical_schema(self):
         sid = 'mn-wabasha-parcels'
         row = {'county_slug':'wabasha', 'category':'Parcels', 'url': DOUGLAS}

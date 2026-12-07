@@ -335,10 +335,10 @@ def sanitize_public_render_state(state: dict) -> dict:
                     match = source['public_audit_endpoint_match']
                 if match is not None:
                     summary['public_audit_endpoint_match'] = match
-            if source['county_slug'] in ('douglas', 'koochiching'):
+            if source['county_slug'] in ('douglas', 'koochiching', 'roseau'):
                 if research is None:
                     research = load_parcel_access()
-                record = research['Douglas' if source['county_slug'] == 'douglas' else 'Koochiching']
+                record = research[{'douglas': 'Douglas', 'koochiching': 'Koochiching', 'roseau': 'Roseau'}[source['county_slug']]]
                 items = record['source_inventory']['county_arcgis_rest']['sources']
                 if 'url' in source:
                     summary['public_inventory_matches'] = sorted(item['inventory_id'] for item in items if endpoint_match(source, [link['href'] for link in item['approved_public_links']]) is True)

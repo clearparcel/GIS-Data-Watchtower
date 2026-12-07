@@ -176,7 +176,7 @@ def compose_county_profiles(state: dict, research: dict[str, dict], *, now: dt.d
             for item in static.get('sources') or []:
                 sid = item.get('monitored_source_id') or item.get('inventory_id')
                 observed = direct.get(sid) if category in ('county_arcgis_rest', 'county_download', 'mngeo_public_repository') else None
-                if category == 'county_arcgis_rest' and slug in ('douglas', 'koochiching'):
+                if category == 'county_arcgis_rest' and slug in ('douglas', 'koochiching', 'roseau'):
                     # Only a unique exact REST endpoint can join these disputed products.
                     exact = [(key, value) for key, value in direct.items() if inventory_match(value, item) is True]
                     sid, observed = exact[0] if len(exact) == 1 else (None, None)
