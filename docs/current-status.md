@@ -4,7 +4,7 @@
 
 ## December 6 county research update (development only)
 
-Initial research corrections and outstanding approval mapping are recorded in the [December 6 implementation ledger](county-research-update-2026-12-06.md). Roseau remains open. No production release or monitoring configuration change is claimed.
+Initial research corrections and outstanding approval mapping are recorded in the [December 6 implementation ledger](county-research-update-2026-12-06.md). Roseau remains open. No production release or monitoring configuration change is claimed. A separate PI-20 development candidate corrects either-side road attribution while preserving unique statewide statistics and labeling retained legacy observations. Live verification and release acceptance remain pending.
 
 ## v0.6.3 security release candidate — not deployed
 

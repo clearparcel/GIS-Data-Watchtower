@@ -83,3 +83,22 @@ class CountyProfilePdfTests(unittest.TestCase):
         self.assertIn("100 records", text)
         self.assertIn("91 of 91 standard fields", text)
         self.assertNotIn("PRIVATE_SENTINEL", text)
+
+    def test_road_pdf_labels_legacy_and_either_side_observations(self):
+        from pypdf import PdfReader
+        road = {"standard_key": "road", "metadata": {"gac_open": False}, "county": {
+            "record_count": 32, "field_count": 73, "scanned_field_count": 34,
+            "mandatory_field_count": 34, "mandatory_fields_full": 33,
+            "mandatory_population_percent": 97.06, "fields": {}}}
+        snapshot = {"county": "Pine", "gac": {"road": road}}
+        for marker, expected in ((None, "left-side-only (legacy)"), ("either-side", "either-side")):
+            with self.subTest(marker=marker):
+                if marker is None:
+                    road.pop("road_attribution_basis", None)
+                else:
+                    road["road_attribution_basis"] = marker
+                text = PdfReader(io.BytesIO(county_profile_pdf(snapshot))).pages[2].extract_text()
+                self.assertIn("32 associated records", text)
+                self.assertIn(expected, text)
+                self.assertIn("Public opt-in: No", text)
+                self.assertIn("do not establish countywide coverage", " ".join(text.split()))

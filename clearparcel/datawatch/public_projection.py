@@ -5,6 +5,7 @@ import math
 
 from clearparcel.datawatch.watch import _EXECUTION_PROFILES as _PUBLIC_WORKERS
 from clearparcel.datawatch.direct_gac_schema import observed_standard_field_names
+from clearparcel.datawatch.gac_standards import road_attribution_basis
 from clearparcel.datawatch.public_values import safe_public_url, sanitize_item_metadata, sanitize_source_metadata, _metadata_text, _display_text
 
 
@@ -138,6 +139,7 @@ def _sanitize_mngac(data: dict | None) -> dict | None:
         **{key: _public_count for key in (
             'record_count', 'fields_with_values', 'field_count', 'scanned_field_count',
             'scanned_fields_with_values', 'mandatory_fields_full', 'mandatory_field_count',
+            'left_association_count', 'right_association_count', 'both_association_count',
         )},
         'population_scope': _metadata_text,
         **{key: _public_percent for key in ('field_population_percent', 'mandatory_population_percent')},
@@ -173,7 +175,7 @@ def _sanitize_mngac(data: dict | None) -> dict | None:
         **{key: _public_count for key in (
             'record_count', 'field_count', 'scanned_field_count', 'covered_counties',
             'mandatory_field_count', 'excluded_county_groups',
-            'source_feature_count', 'ungrouped_record_count',
+            'source_feature_count', 'ungrouped_record_count', 'county_association_count', 'unrepresented_group_record_count',
         )},
         **{key: _public_percent for key in ('field_population_percent', 'mandatory_population_percent')},
     })
@@ -183,6 +185,9 @@ def _sanitize_mngac(data: dict | None) -> dict | None:
         {'key': _metadata_text, 'name': _display_text, 'short_name': _display_text,
          'version': _metadata_text, 'published': _public_date, 'published_at': _public_date},
     )
+    basis = road_attribution_basis(data)
+    if basis:
+        public['road_attribution_basis'] = basis
     link = safe_public_url(standard.get('source_url')) if isinstance(standard, dict) else None
     if link:
         public['standard']['source_url'] = link
@@ -206,6 +211,7 @@ def _sanitize_mngac(data: dict | None) -> dict | None:
             {key: _public_count for key in (
                 'metadata_counties', 'ng911_participants', 'gac_open_counties',
                 'represented_without_gac_open', 'gac_open_without_representation',
+                'associated_non_opt_in_counties', 'associated_unknown_opt_in_counties',
             )},
         )
     missing = data.get('source_schema_missing_fields')

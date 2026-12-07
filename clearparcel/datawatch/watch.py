@@ -1177,6 +1177,10 @@ def _arcgis_gac_completeness(
     configured_code = defaults["county_code_field"] if county_code_field is None else county_code_field
     county_field = by_lower.get(str(configured_county).lower())
     code_field = by_lower.get(str(configured_code).lower()) if configured_code else None
+    road = standard_key == "road"
+    right_field = by_lower.get("co_name_r") if road else None
+    if road and (not right_field or str(county_field).lower() != "co_name_l" or configured_code):
+        raise RuntimeError("Road GAC completeness requires distinct left and right county-name fields without county-code grouping")
     oid_field = object_id_field or by_lower.get("objectid")
     if oid_field and not _SQL_IDENTIFIER.fullmatch(str(oid_field)):
         raise ValueError("GAC object-id field name is not a plain identifier")
@@ -1209,6 +1213,9 @@ def _arcgis_gac_completeness(
     query_count = 0
     # Null and non-Minnesota groups also belong to the layer denominator.
     excluded_counts: dict[str, int] | None = None
+    road_pair_denominators = None
+    road_unique_populated: dict[str, int] = {}
+    road_unique_records = 0
     for offset in range(0, len(scanned_specs), batch_size):
         batch = scanned_specs[offset:offset + batch_size]
         stats = [{
@@ -1231,7 +1238,7 @@ def _arcgis_gac_completeness(
                 "onStatisticField": statistic_field,
                 "outStatisticFieldName": alias,
             })
-        group_fields = [county_field] + ([code_field] if code_field else [])
+        group_fields = [county_field] + ([right_field] if road else ([code_field] if code_field else []))
         grouped_fields = ",".join(group_fields)
         params = {
             "where": "1=1",
@@ -1239,7 +1246,7 @@ def _arcgis_gac_completeness(
             "outFields": grouped_fields,
             "outStatistics": json.dumps(stats, separators=(",", ":")),
             "returnGeometry": "false",
-            "orderByFields": county_field,
+            "orderByFields": grouped_fields if road else county_field,
             "f": "json",
         }
         query_url = _arcgis_child_url(url, "query", params)
@@ -1249,6 +1256,8 @@ def _arcgis_gac_completeness(
             raise RuntimeError("GAC statistics response exceeded the provider transfer limit")
         batch_denominators: dict[str, tuple[str | None, int]] = {}
         batch_excluded: dict[str, int] = {}
+        road_pairs = {}
+        road_batch_unique = 0
         for feature in _response_features(data, "GAC statistics"):
             attrs = feature.get("attributes") or {}
             # A group without its grouping attributes is malformed, never an
@@ -1260,6 +1269,49 @@ def _arcgis_gac_completeness(
                 # A county name is text; a number or object is a malformed group.
                 raise RuntimeError(f"GAC statistics group has a non-text {county_field} value")
             raw_county_name = (raw_value or "").strip()
+            if road:
+                if right_field not in attrs or (attrs[right_field] is not None and not isinstance(attrs[right_field], str)):
+                    raise RuntimeError("Road GAC statistics group is missing a valid right county-name attribute")
+                right_value = attrs[right_field]
+                pair = (raw_value, right_value)
+                if pair in road_pairs:
+                    raise RuntimeError("Duplicate road GAC county-pair group")
+                count = _validated_provider_count(attrs.get("record_count"), label="road GAC pair row count")
+                road_pairs[pair] = count
+                left_name = canonical_minnesota_county(raw_value)
+                right_name = canonical_minnesota_county(right_value)
+                names = sorted({n for n in (left_name, right_name) if n})
+                if not names:
+                    # Exclude a physical record only when neither side is recognized.
+                    # Preserve distinct raw pair identities across batches below.
+                    excluded_label = " / ".join(sorted({v.strip() for v in pair if v and v.strip()}))
+                    batch_excluded[excluded_label] = batch_excluded.get(excluded_label, 0) + count
+                    continue
+                road_batch_unique += count
+                for alias, spec in aliases.items():
+                    if alias not in attrs:
+                        raise ValueError(f"missing GAC statistic {alias}")
+                    raw = attrs[alias]
+                    if raw is None and count == 0 and alias in sum_aliases:
+                        raw = 0
+                    populated = _validated_provider_count(raw, label=f"road GAC {spec['field']} pair population", maximum=count)
+                    field = spec["field"]
+                    road_unique_populated[field] = road_unique_populated.get(field, 0) + populated
+                    for name in names:
+                        entry = counties.setdefault(name, {"county_name": name, "county_code": None, "record_count": 0, "fields": {}})
+                        value = entry["fields"].setdefault(field, {"populated": 0, "record_count": 0})
+                        value["populated"] += populated
+                        value["record_count"] += count
+                for name in names:
+                    previous = batch_denominators.get(name, (None, 0))[1]
+                    batch_denominators[name] = (None, previous + count)
+                    if road_pair_denominators is None:
+                        entry = counties.setdefault(name, {"county_name": name, "county_code": None, "record_count": 0, "fields": {}})
+                        entry["record_count"] += count
+                        for side, included in (("left", name == left_name), ("right", name == right_name), ("both", name == left_name == right_name)):
+                            key = side + "_association_count"
+                            entry[key] = entry.get(key, 0) + (count if included else 0)
+                continue
             # Every standard, parcel included, joins on the canonical Minnesota
             # county: an alias or typo is never a separate county (fourth review Q06).
             county_name = canonical_minnesota_county(raw_county_name)
@@ -1300,6 +1352,12 @@ def _arcgis_gac_completeness(
                     "record_count": record_count,
                     "percent": pct,
                 }
+        if road:
+            if road_pair_denominators is None:
+                road_pair_denominators = road_pairs
+                road_unique_records = road_batch_unique
+            elif road_pair_denominators != road_pairs or road_unique_records != road_batch_unique:
+                raise RuntimeError("Road GAC statistics batches returned inconsistent county pairs or record counts")
         if county_denominators is None:
             county_denominators = batch_denominators
             excluded_counts = batch_excluded
@@ -1314,6 +1372,11 @@ def _arcgis_gac_completeness(
     for entry in counties.values():
         record_count = int(entry.get("record_count") or 0)
         fields = entry["fields"]
+        if road:
+            for value in fields.values():
+                if value["record_count"] != record_count:
+                    raise RuntimeError("Road GAC population denominator disagrees with county association count")
+                value["percent"] = None if not record_count else round(value["populated"] / record_count * 100.0, 2)
         scanned_populated_cells = sum(
             int((fields.get(field) or {}).get("populated") or 0) for field in scanned_fields
         )
@@ -1346,13 +1409,14 @@ def _arcgis_gac_completeness(
         )
         entry["mandatory_field_count"] = len(mandatory_fields)
 
-    total_records = sum(int(x.get("record_count") or 0) for x in counties.values())
+    total_records = road_unique_records if road else sum(int(x.get("record_count") or 0) for x in counties.values())
     field_summaries: dict[str, dict] = {}
     for spec in specs:
         field = spec["field"]
         scanned = field in scanned_fields
         populated = (
-            sum(int((x["fields"].get(field) or {}).get("populated") or 0) for x in counties.values())
+            (road_unique_populated.get(field, 0) if road else
+             sum(int((x["fields"].get(field) or {}).get("populated") or 0) for x in counties.values()))
             if scanned else None
         )
         percentages = (
@@ -1387,10 +1451,10 @@ def _arcgis_gac_completeness(
             "county_median_percent": _median(percentages),
         }
 
-    mandatory_populated_cells = sum(
+    mandatory_populated_cells = (sum(road_unique_populated.get(field, 0) for field in mandatory_fields) if road else sum(
         int((entry["fields"].get(field) or {}).get("populated") or 0)
         for entry in counties.values() for field in mandatory_fields
-    )
+    ))
     if standard_key == "parcel":
         method = (
             "ArcGIS grouped statistics; text blanks and nulls are unpopulated. "
@@ -1410,10 +1474,10 @@ def _arcgis_gac_completeness(
     overall_population = None
     if scope == "all" and total_records and all_field_count:
         overall_population = round(
-            sum(
+            (sum(road_unique_populated.values()) if road else sum(
                 int((entry["fields"].get(spec["field"]) or {}).get("populated") or 0)
                 for entry in counties.values() for spec in specs
-            ) / (total_records * all_field_count) * 100.0,
+            )) / (total_records * all_field_count) * 100.0,
             2,
         )
     return {
@@ -1425,9 +1489,11 @@ def _arcgis_gac_completeness(
         "county_grouping": {
             "name_field": county_field,
             "code_field": code_field,
+            **({"right_name_field": right_field} if road else {}),
             "note": defaults["grouping_note"],
         },
         "covered_counties": len(counties),
+        **({"road_attribution_basis": "either-side", "county_association_count": sum(c["record_count"] for c in counties.values())} if road else {}),
         "record_count": total_records,
         "field_count": all_field_count,
         "scanned_field_count": len(scanned_fields),
@@ -1734,11 +1800,13 @@ def _arcgis_layer(source: dict, timeout: int) -> dict:
             if isinstance(result.get("feature_count"), int):
                 grouped = int(completeness.get("record_count") or 0)
                 returned = grouped + int(completeness.get("unrepresented_group_record_count") or 0)
-                if returned > result["feature_count"]:
+                if returned > result["feature_count"] or (standard_key == "road" and returned != result["feature_count"]):
                     # Two requests disagree (a changing dataset or an inconsistent
                     # response): the denominators are incompatible (fourth review
                     # Q08). Every returned group counts, including null-county and
                     # non-Minnesota groups that no county represents (V08).
+                    if standard_key == "road" and returned < result["feature_count"]:
+                        raise RuntimeError(f"Road GAC grouped statistics count {returned} is below the layer count {result['feature_count']}")
                     raise RuntimeError(f"GAC grouped statistics count {returned} exceeds the layer count "
                                        f"{result['feature_count']}")
                 completeness["source_feature_count"] = result["feature_count"]
@@ -1761,6 +1829,13 @@ def _arcgis_layer(source: dict, timeout: int) -> dict:
                     "represented_without_gac_open": len(represented - open_counties),
                     "gac_open_without_representation": len(open_counties - represented),
                 }
+                if standard_key == "road":
+                    closed = {name for name, row in metadata.items()
+                              if isinstance(row, dict) and row.get("gac_open") is False}
+                    completeness["metadata_summary"].update(
+                        associated_non_opt_in_counties=len(represented & closed),
+                        associated_unknown_opt_in_counties=len(represented - open_counties - closed),
+                    )
             result[output_key] = completeness
             result[output_key]["observed_at"] = dt.datetime.now(dt.timezone.utc).isoformat()
         except (ProviderRateLimitError, PermanentProviderError):
