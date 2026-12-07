@@ -48,6 +48,16 @@ class SupplyChainTests(unittest.TestCase):
         self.assertIn("dpkg --compare-versions", dockerfile)
         self.assertIn("ge 1.5.7+dfsg-1+deb13u1", dockerfile)
 
+    def test_application_container_requires_patched_openssl_packages(self):
+        dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+        install = next(line for line in dockerfile.splitlines()
+                       if "install -y --no-install-recommends" in line)
+        for package in ("openssl", "libssl3t64", "openssl-provider-legacy"):
+            self.assertIn(package, install.split())
+            guard = f"dpkg --compare-versions \"$(dpkg-query -W -f='${{Version}}' {package})\" ge 3.5.10-1~deb13u1"
+            self.assertIn(guard, dockerfile)
+        self.assertIn("USER 65532:65532", dockerfile)
+
     def test_county_scanner_requires_patched_xml_library_and_nonroot_runtime(self):
         dockerfile = (ROOT / "Dockerfile.county-scanner").read_text(encoding="utf-8")
         self.assertRegex(dockerfile, r"^FROM clamav/clamav:[^\n]+@sha256:[0-9a-f]{64}")
@@ -55,6 +65,8 @@ class SupplyChainTests(unittest.TestCase):
         self.assertIn("'libssl3>=3.5.9-r1'", dockerfile)
         self.assertIn("'libcrypto3>=3.5.9-r1'", dockerfile)
         self.assertIn("'openssl>=3.5.9-r1'", dockerfile)
+        for package in ("busybox", "busybox-binsh", "ssl_client"):
+            self.assertIn(f"'{package}>=1.37.0-r32'", dockerfile)
         self.assertEqual([line for line in dockerfile.splitlines() if line.startswith("USER ")],
                          ["USER root", "USER clamav"])
         self.assertTrue(dockerfile.rstrip().endswith('ENTRYPOINT ["/init-unprivileged"]'))
