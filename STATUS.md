@@ -1,5 +1,9 @@
 # Project status
 
+## December 7 application OpenSSL remediation candidate
+
+CI for county research PRs #304?#306 failed the enforcing application image scan. A separate security-only candidate explicitly refreshes Debian OpenSSL, libssl3t64 and openssl-provider-legacy and requires each installed version to be at least 3.5.10-1~deb13u1. See [security follow-up](docs/security-openssl-2026-12-07.md). Initial #308 application scan passed, but the attachment scanner reported three BusyBox findings; the follow-up requires busybox, busybox-binsh and ssl_client at least 1.37.0-r32. Exact-head image builds, both enforcing scans and release acceptance remain pending; no production change is claimed.
+
 ## December 7 Roseau source replacement candidate
 
 The [Roseau incident and replacement ledger](docs/roseau-source-replacement-2026-12-07.md) records the seven scheduled ArcGIS 404 errors, official Atlas parcel layer identity and matching one-time count of 16,011. Two replacement inventory products are recorded without runtime enrollment or inherited source observations. Terms review and owner-authorized cutover remain outstanding; full Roseau research stays open.
