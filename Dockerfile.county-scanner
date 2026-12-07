@@ -1,4 +1,4 @@
-FROM clamav/clamav:1.5.4@sha256:6d87c712e3391e13c1ba6e05dfb074d4b1ddb5a6834b23bb9da990d2a4ef042a
+FROM clamav/clamav:1.5.5@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56
 # Refresh affected Alpine libraries without changing the pinned ClamAV base.
 USER root
 RUN apk add --no-cache --upgrade 'libxml2>=2.13.9-r5' 'libssl3>=3.5.9-r1' 'libcrypto3>=3.5.9-r1' 'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32' \
