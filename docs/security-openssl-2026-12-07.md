@@ -10,7 +10,7 @@ The completed CI runs for PRs #304, #305 and #306 failed at the enforcing applic
 
 Explicitly request all three affected packages from the existing signed Debian APT repositories during the image build, and enforce a minimum version on each with dpkg --compare-versions. No downgrade, unverified repository, base digest change, vulnerability exception, scan threshold change, package removal or runtime privilege change. Retain the existing zstd guard. The minimum is a floor, not a pin to an older version; a later patched version can satisfy it. If the configured repositories cannot supply the floor, the build must fail closed.
 
-The county attachment scanner uses a distinct Alpine image; no new finding for it was established by the application scan. The scanner scan step was not reached in the failing run. Retain its existing package controls and require its independent enforcing scan to pass.
+Follow-up CI on the first PR #308 head f159c0d (https://github.com/clearparcel/GIS-Data-Watchtower/actions/runs/47827078832) passed the application image scan and failed the separate Alpine county attachment scanner scan. CVE-2026-140044 is reported HIGH in busybox, busybox-binsh and ssl_client, installed 1.37.0-r31, fixed 1.37.0-r32. Upgrade all three from the existing signed Alpine repositories in the same bounded apk transaction, requiring each minimum version. Keep the pinned ClamAV digest, prior XML/OpenSSL controls and unprivileged runtime. A new exact-head build and both enforcing scans must pass; the previous application success is not acceptance of the new head.
 
 ## Acceptance
 

@@ -65,6 +65,8 @@ class SupplyChainTests(unittest.TestCase):
         self.assertIn("'libssl3>=3.5.9-r1'", dockerfile)
         self.assertIn("'libcrypto3>=3.5.9-r1'", dockerfile)
         self.assertIn("'openssl>=3.5.9-r1'", dockerfile)
+        for package in ("busybox", "busybox-binsh", "ssl_client"):
+            self.assertIn(f"'{package}>=1.37.0-r32'", dockerfile)
         self.assertEqual([line for line in dockerfile.splitlines() if line.startswith("USER ")],
                          ["USER root", "USER clamav"])
         self.assertTrue(dockerfile.rstrip().endswith('ENTRYPOINT ["/init-unprivileged"]'))
