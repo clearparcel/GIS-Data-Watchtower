@@ -16431,16 +16431,16 @@
     },
     {
       "county": "Roseau",
-      "review_date": "2026-12-06",
+      "review_date": "2026-12-07",
       "research_complete": false,
       "official_county_url": "https://www.roseaucountymn.gov/",
       "parcel_page_url": "https://www.roseaucountymn.gov/",
-      "download_or_service_url": "https://gis.co.roseau.mn.us/arcgis/rest/services/TaxParcels/FeatureServer/0",
-      "viewer_url": "https://www.roseaucountymn.gov/",
-      "fee_policy_url": null,
+      "download_or_service_url": "https://gis.co.roseau.mn.us/arcgis/rest/services/Public_Data_Layers/MapServer/0",
+      "viewer_url": "https://gis.co.roseau.mn.us/portal/apps/webappviewer/index.html?id=30edc8d9ad244176a9c48643e1ee4276",
+      "fee_policy_url": "https://www.roseaucountymn.gov/Documents/How%20Do%20I/Downloads/FEE%20SCHEDULE%20FOR%20DATA%20REQUESTS%20-%20REVISED%2010-7-2026.pdf?t=202610081550140",
       "parcel_dataset_fee": null,
       "fee_product": null,
-      "evidence_note": "Research remains open. Historical county TaxParcels service was identified, but the 2026-12-06 saved observation reports an error and last success 2026-11-30. Current acquisition, authoritative replacement and reuse terms unresolved; no extra provider checks. Statewide open parcel approval false.",
+      "evidence_note": "Preferred county-native public Atlas REST layer validated December 7: 16,011 polygons, exact historical extent, substantive parcel fields. Original standalone service persistently fails with ArcGIS 404; separate historical source identity retained. Formal electronic copies may incur actual costs; free bulk distribution, data currency, reuse and monitoring terms remain open.",
       "source_authority": "county",
       "usable_direct_machine_readable_source": true,
       "monitoring": {
@@ -16460,7 +16460,7 @@
         {
           "url": "https://gis.co.roseau.mn.us/arcgis/rest/services/TaxParcels/FeatureServer/0",
           "authority": "county",
-          "finding": "County-hosted TaxParcels FeatureServer provides machine-readable parcel access."
+          "finding": "Historical county-hosted TaxParcels FeatureServer layer. Original saved November 30 observation succeeded with 16,011 polygons; December 1 through 7 scheduled reports contain ArcGIS application-level code 404. Absent from December 7 root directory; do not treat as current acquisition link."
         },
         {
           "url": "https://www.roseaucountymn.gov/",
@@ -16501,6 +16501,56 @@
           "url": "https://enterprise.gisdata.mn.gov/aghost/rest/services/us_mn_state_mngeo/plan_parcels_open/FeatureServer/1",
           "authority": "statewide",
           "finding": "2026-12-06 county metadata confirms open parcel approval=false."
+        },
+        {
+          "url": "https://gis.co.roseau.mn.us/arcgis/rest/services?f=pjson",
+          "authority": "county",
+          "finding": "December 7 metadata: ArcGIS 11.5, ten root services and five folders; original TaxParcels service not listed. Historical November 30 observation also version 11.5; infrastructure migration not established."
+        },
+        {
+          "url": "https://gis.co.roseau.mn.us/portal/apps/webappviewer/index.html?id=30edc8d9ad244176a9c48643e1ee4276",
+          "authority": "county",
+          "finding": "Official county site links public Online Atlas, created March 14, 2023; public Web AppBuilder application references Link-WAB web map."
+        },
+        {
+          "url": "https://gis.co.roseau.mn.us/portal/sharing/rest/content/items/03f3f4b313be4821920ad8ce9e472f0d/data?f=json",
+          "authority": "county",
+          "finding": "Public web map references Public_Data_Layers MapServer as Map Layers and layer 0 TaxParcels as Parcel Snapping. Web map item modified February 13, 2026; this is not a data edit date."
+        },
+        {
+          "url": "https://gis.co.roseau.mn.us/arcgis/rest/services/Public_Data_Layers/MapServer/0",
+          "authority": "county",
+          "finding": "Preferred county-published Atlas TaxParcels polygon layer. December 7 13:40:21 UTC one count-only request returned HTTP 200 and 16,011 features; response 15 bytes. Exact historical extent and substantive field names match; equivalence and current data vintage not established. TaxName is taxpayer-name candidate, not verified legal owner. No recurring check enabled."
+        },
+        {
+          "url": "https://gis.co.roseau.mn.us/portal/sharing/rest/content/items/82e9f5e92faf4af1ab12d0a23a1c6205?f=json",
+          "authority": "county",
+          "finding": "Public Data Layers portal item shared publicly; created March 5, 2023 UTC, modified January 3, 2024 UTC; no license text. Item dates are not parcel data currency."
+        },
+        {
+          "url": "https://gis.co.roseau.mn.us/arcgis/rest/services/ParcelPolygons/MapServer/0",
+          "authority": "county",
+          "finding": "Secondary TaxParcels polygon layer; metadata HTTP 200, Query supported, same substantive attributes and WKID 103774. No new count performed; not referenced by retrieved Atlas configuration."
+        },
+        {
+          "url": "https://gis.co.roseau.mn.us/portal/sharing/rest/content/items/1ab75c426a794bce85e851377452d646?f=json",
+          "authority": "county",
+          "finding": "ParcelPolygons public portal item created and modified June 4, 2024 UTC; no license text."
+        },
+        {
+          "url": "https://www.roseaucountymn.gov/how_do_i/downloads.php",
+          "authority": "county",
+          "finding": "County Data Requests and Forms page links general data access policy, request form and fee schedule, not a GIS bulk download."
+        },
+        {
+          "url": "https://www.roseaucountymn.gov/Documents/How%20Do%20I/Downloads/POLICY%20ON%20ACCESS%20TO%20GOV%20DATA%20-%20REVISED%2010-7-2026.pdf?t=202610081548550",
+          "authority": "county",
+          "finding": "Revised October 7, 2026; both pages visually verified December 7. Public inspection free; formal requests in writing, electronic copies if held electronically. No explicit provision addressing existing public REST aggregate queries."
+        },
+        {
+          "url": "https://www.roseaucountymn.gov/Documents/How%20Do%20I/Downloads/FEE%20SCHEDULE%20FOR%20DATA%20REQUESTS%20-%20REVISED%2010-7-2026.pdf?t=202610081550140",
+          "authority": "county",
+          "finding": "Adopted October 7, 2026; page visually verified December 7. Actual preparation/transmission costs for most requested electronic copies; no fixed parcel dataset fee identified. Does not establish bulk reuse or unattended monitoring approval."
         }
       ],
       "review_log": {
@@ -16519,33 +16569,43 @@
           ]
         },
         "downloads_open_data": {
-          "status": "reviewed",
-          "note": "Reviewed official download/open-data routes; finding reflected in classification.",
+          "status": "blocked",
+          "note": "Public REST metadata and count verified; distinct unrestricted bulk download route not established.",
           "urls": [
-            "https://gis.co.roseau.mn.us/arcgis/rest/services/TaxParcels/FeatureServer/0"
+            "https://www.roseaucountymn.gov/how_do_i/downloads.php",
+            "https://gis.co.roseau.mn.us/arcgis/rest/services/Public_Data_Layers/MapServer/0"
           ]
         },
         "arcgis_services": {
           "status": "reviewed",
-          "note": "Reviewed county/county-authorized ArcGIS/REST/service exposure; any usable direct source is recorded separately.",
+          "note": "Current two public REST layer identities, historical failure and preferred count-only validation recorded.",
           "urls": [
-            "https://gis.co.roseau.mn.us/arcgis/rest/services/TaxParcels/FeatureServer/0"
+            "https://gis.co.roseau.mn.us/arcgis/rest/services?f=pjson",
+            "https://gis.co.roseau.mn.us/arcgis/rest/services/Public_Data_Layers/MapServer/0",
+            "https://gis.co.roseau.mn.us/arcgis/rest/services/ParcelPolygons/MapServer/0",
+            "https://gis.co.roseau.mn.us/portal/sharing/rest/content/items/03f3f4b313be4821920ad8ce9e472f0d/data?f=json"
           ]
         },
         "data_policy": {
-          "status": "not-found",
-          "note": "No additional parcel-specific data policy changed the access classification.",
-          "urls": []
+          "status": "reviewed",
+          "note": "General October 7 data access policy; application to already-published REST recurring queries and bulk reuse unresolved.",
+          "urls": [
+            "https://www.roseaucountymn.gov/Documents/How%20Do%20I/Downloads/POLICY%20ON%20ACCESS%20TO%20GOV%20DATA%20-%20REVISED%2010-7-2026.pdf?t=202610081548550"
+          ]
         },
         "fee_schedule": {
-          "status": "not-found",
-          "note": "No official fee evidence establishing a required parcel-dataset charge was verified.",
-          "urls": []
+          "status": "reviewed",
+          "note": "October 7 general fee schedule: actual cost for most requested electronic copies; no fixed GIS rate.",
+          "urls": [
+            "https://www.roseaucountymn.gov/Documents/How%20Do%20I/Downloads/FEE%20SCHEDULE%20FOR%20DATA%20REQUESTS%20-%20REVISED%2010-7-2026.pdf?t=202610081550140"
+          ]
         },
         "request_forms": {
-          "status": "not-found",
-          "note": "No parcel-specific request-only path was needed to support the final classification.",
-          "urls": []
+          "status": "reviewed",
+          "note": "Official public information request form linked from Data Requests and Forms; formal request route separate.",
+          "urls": [
+            "https://www.roseaucountymn.gov/how_do_i/downloads.php"
+          ]
         },
         "resolutions_ordinances": {
           "status": "not-found",
@@ -16554,9 +16614,10 @@
         },
         "authorized_portals": {
           "status": "reviewed",
-          "note": "County-linked viewer, Hub, ArcGIS organization or authorized provider was reviewed where present.",
+          "note": "Official Online Atlas and underlying map reference preferred parcel layer.",
           "urls": [
-            "https://www.roseaucountymn.gov/"
+            "https://gis.co.roseau.mn.us/portal/apps/webappviewer/index.html?id=30edc8d9ad244176a9c48643e1ee4276",
+            "https://gis.co.roseau.mn.us/portal/sharing/rest/content/items/03f3f4b313be4821920ad8ce9e472f0d/data?f=json"
           ]
         },
         "statewide_context": {
@@ -16574,7 +16635,7 @@
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-12-06"
       },
-      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.\n2026-12-06 review: Owner explicitly left investigation open. Preserve historical source identity and existing runtime controls; do not activate replacement or infer current count from last success.",
+      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.\n2026-12-06 review: Owner explicitly left investigation open. Preserve historical source identity and existing runtime controls; do not activate replacement or infer current count from last success.\nDecember 7 R-57?R-67 approved: document current catalog, official Atlas, exact historical extent and count-only validation. Old service not retried. New inventory identities deliberately carry no monitored_source_id; no reassignment of historical observations, no activation or production change. County classification and remaining research open; see docs/roseau-source-replacement-2026-12-07.md.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -16603,32 +16664,65 @@
         "county_arcgis_rest": {
           "review_status": "reviewed",
           "availability": "yes",
-          "review_date": "2026-10-06",
-          "finding": "Official parcel source evidence and current bounded metadata verify this REST dataset. Existing source-specific monitoring assessment retained; reachable service does not override fee or policy holds.",
+          "review_date": "2026-12-07",
+          "finding": "Two public TaxParcels MapServer layers verified from county metadata. Preferred Atlas layer validated by one count-only query; secondary metadata only. Old standalone FeatureServer is historical and not an approved current acquisition link. No live observation or source ID transferred.",
           "evidence": [
             "https://gis.co.roseau.mn.us/arcgis/rest/services/TaxParcels/FeatureServer/0",
-            "https://gis.co.roseau.mn.us/arcgis/rest/services/TaxParcels/FeatureServer/0?f=pjson"
+            "https://gis.co.roseau.mn.us/arcgis/rest/services/TaxParcels/FeatureServer/0?f=pjson",
+            "https://gis.co.roseau.mn.us/arcgis/rest/services?f=pjson",
+            "https://gis.co.roseau.mn.us/portal/apps/webappviewer/index.html?id=30edc8d9ad244176a9c48643e1ee4276",
+            "https://gis.co.roseau.mn.us/portal/sharing/rest/content/items/03f3f4b313be4821920ad8ce9e472f0d/data?f=json",
+            "https://gis.co.roseau.mn.us/arcgis/rest/services/Public_Data_Layers/MapServer/0",
+            "https://gis.co.roseau.mn.us/portal/sharing/rest/content/items/82e9f5e92faf4af1ab12d0a23a1c6205?f=json",
+            "https://gis.co.roseau.mn.us/arcgis/rest/services/ParcelPolygons/MapServer/0",
+            "https://gis.co.roseau.mn.us/portal/sharing/rest/content/items/1ab75c426a794bce85e851377452d646?f=json",
+            "https://www.roseaucountymn.gov/Documents/How%20Do%20I/Downloads/POLICY%20ON%20ACCESS%20TO%20GOV%20DATA%20-%20REVISED%2010-7-2026.pdf?t=202610081548550",
+            "https://www.roseaucountymn.gov/Documents/How%20Do%20I/Downloads/FEE%20SCHEDULE%20FOR%20DATA%20REQUESTS%20-%20REVISED%2010-7-2026.pdf?t=202610081550140"
           ],
           "sources": [
             {
-              "inventory_id": "roseau:county_arcgis_rest:1",
-              "name": "Roseau parcel dataset",
+              "inventory_id": "roseau:county_arcgis_rest:atlas-taxparcels",
+              "name": "Roseau TaxParcels ? public Atlas (preferred candidate)",
               "authority": "county",
-              "dataset_type": "ArcGIS REST",
-              "layer_id": "0",
+              "dataset_type": "ArcGIS REST parcel polygon layer",
+              "layer_id": 0,
               "approved_public_links": [
                 {
-                  "label": "Official parcel source",
-                  "href": "https://gis.co.roseau.mn.us/arcgis/rest/services/TaxParcels/FeatureServer/0"
+                  "label": "Public REST layer (terms and enrollment unresolved)",
+                  "href": "https://gis.co.roseau.mn.us/arcgis/rest/services/Public_Data_Layers/MapServer/0"
                 }
               ],
-              "review_date": "2026-10-06",
-              "monitoring_decision": "candidate-low-frequency",
+              "review_date": "2026-12-07",
+              "monitoring_decision": "not-assessed",
               "evidence": [
-                "https://gis.co.roseau.mn.us/arcgis/rest/services/TaxParcels/FeatureServer/0",
-                "https://gis.co.roseau.mn.us/arcgis/rest/services/TaxParcels/FeatureServer/0?f=pjson"
+                "https://gis.co.roseau.mn.us/arcgis/rest/services?f=pjson",
+                "https://gis.co.roseau.mn.us/portal/apps/webappviewer/index.html?id=30edc8d9ad244176a9c48643e1ee4276",
+                "https://gis.co.roseau.mn.us/portal/sharing/rest/content/items/03f3f4b313be4821920ad8ce9e472f0d/data?f=json",
+                "https://gis.co.roseau.mn.us/arcgis/rest/services/Public_Data_Layers/MapServer/0",
+                "https://gis.co.roseau.mn.us/portal/sharing/rest/content/items/82e9f5e92faf4af1ab12d0a23a1c6205?f=json"
               ],
-              "monitored_source_id": "mn-roseau-parcels-direct"
+              "geometry_type": "esriGeometryPolygon"
+            },
+            {
+              "inventory_id": "roseau:county_arcgis_rest:parcelpolygons",
+              "name": "Roseau TaxParcels ? ParcelPolygons (secondary candidate)",
+              "authority": "county",
+              "dataset_type": "ArcGIS REST parcel polygon layer",
+              "layer_id": 0,
+              "approved_public_links": [
+                {
+                  "label": "Public REST layer (terms and enrollment unresolved)",
+                  "href": "https://gis.co.roseau.mn.us/arcgis/rest/services/ParcelPolygons/MapServer/0"
+                }
+              ],
+              "review_date": "2026-12-07",
+              "monitoring_decision": "not-assessed",
+              "evidence": [
+                "https://gis.co.roseau.mn.us/arcgis/rest/services?f=pjson",
+                "https://gis.co.roseau.mn.us/arcgis/rest/services/ParcelPolygons/MapServer/0",
+                "https://gis.co.roseau.mn.us/portal/sharing/rest/content/items/1ab75c426a794bce85e851377452d646?f=json"
+              ],
+              "geometry_type": "esriGeometryPolygon"
             }
           ]
         },
