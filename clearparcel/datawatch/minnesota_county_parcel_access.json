@@ -9136,6 +9136,46 @@
           "url": "https://opendata-lqpgis.hub.arcgis.com/search?groupIds=43251521b4a140329127c493cba57667",
           "authority": "county-authorized-provider",
           "finding": "Checked2026-10-06. Rendered official Open Data Hub says anyone may use and download data at no cost. Its All Open Data group listing contains Tax Parcels item8f253ed11e144631b0c4b56ef6665ac8; official public item metadata identifies the same county-authorized Tax_Parcels FeatureServer. Official2026 county fee schedule separately limits its GIS-file charge to non-parcel data."
+        },
+        {
+          "url": "https://arcweb.lqpco.com/server/rest/services/Assessor/Tax_Parcels/FeatureServer/0",
+          "authority": "county",
+          "finding": "2026-12-07 metadata HTTP 200; ArcGIS 11.3, layer Tax Parcels, 29 fields, WKID 103744. One count-only request 14:58:42 UTC returned 9,038 features, 14 bytes, no features retrieved. No data edit date."
+        },
+        {
+          "url": "https://www.arcgis.com/sharing/rest/content/items/d74f84e4865a481a94c07607eaf5fec3?f=json",
+          "authority": "county",
+          "finding": "Public county-associated lqprecorder item created and modified Nov 9 2026 UTC; blank licenseInfo. Item timestamps do not establish actual data age."
+        },
+        {
+          "url": "https://arcweb.lqpco.com/server/rest/services/Assessor/Tax_Parcels/MapServer/0",
+          "authority": "county",
+          "finding": "2026-12-07 HTTP 200 layer metadata, ArcGIS 11.3, 30 fields, exact extent match with native FeatureServer layer; not independently counted."
+        },
+        {
+          "url": "https://www.arcgis.com/sharing/rest/content/items/cb178fd8fbbb48038ea375e7bd450e1d/data?f=json",
+          "authority": "county",
+          "finding": "Current public web map references native MapServer/0 but retains old hosted item ID 8f253ed11e144631b0c4b56ef6665ac8; source URL and item metadata must be reconciled separately."
+        },
+        {
+          "url": "https://services5.arcgis.com/D5NH3zpCRhpMEHEy/arcgis/rest/services/Tax_Parcels/FeatureServer/0",
+          "authority": "county-authorized-provider",
+          "finding": "2026-12-07 one count-only request at 14:58:44 UTC: 7,103 features, HTTP 200, 14 bytes. Metadata 88 fields including separate owner and taxpayer; reported schema/data edit June 3 2020 UTC despite Nov 9 2026 item update. No currency guarantee."
+        },
+        {
+          "url": "https://www.arcgis.com/sharing/rest/content/items/8f253ed11e144631b0c4b56ef6665ac8?f=pjson",
+          "authority": "county-authorized-provider",
+          "finding": "Public hosted item, original creation Nov 21 2019 and modification Nov 9 2026 UTC. As-is disclaimer and geographic use qualification where liability exclusions unavailable; no unrestricted reuse conclusion."
+        },
+        {
+          "url": "https://www.lqpcomn.gov/DocumentCenter/View/758/2026-Fee-Schedule",
+          "authority": "county",
+          "finding": "2026 fee schedule page 3 visually verified; $50 GIS shapefile/data request explicitly non-parcel only; enhanced requests actual cost. General system query and separately priced land records are distinct products."
+        },
+        {
+          "url": "https://www.lqpcomn.gov/DocumentCenter/View/899/Full-Agenda-Packet-6226#page=46",
+          "authority": "county",
+          "finding": "Indexed text of June 2 2026 administrator memo, page 46, reports 2023 authorization and completion in early 2026 of GIS modernization, prior Lyon-hosted GeoMoose unsupported, project cost $58,772.04. Direct PDF retrieval and screenshot unavailable; original approved minutes and financing decision remain unverified."
         }
       ],
       "review_log": {
@@ -9211,7 +9251,7 @@
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.",
+      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.\nDecember 7 currency follow-up: verified native/hosted count and item-date discrepancy, and actual viewer MapServer URL. Current classification and monitoring eligibility retained pending full review. See docs/lqp-red-lake-currency-2026-12-07.md. No enrollment or bulk retrieval.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -9259,33 +9299,82 @@
         "county_arcgis_rest": {
           "review_status": "reviewed",
           "availability": "yes",
-          "review_date": "2026-10-06",
-          "finding": "Official parcel source evidence and current bounded metadata verify this REST dataset. Existing source-specific monitoring assessment retained; reachable service does not override fee or policy holds.",
+          "review_date": "2026-12-07",
+          "finding": "Three verified public layer endpoints (native FeatureServer and MapServer, hosted FeatureServer). Native pair exact metadata extent but counts not transferable between endpoints. Native FeatureServer 9,038 and hosted 7,103 observed December 7; state 8,876, acquisition Dec 10 2025. Current native data age and full policy review unresolved.",
           "evidence": [
             "https://services5.arcgis.com/D5NH3zpCRhpMEHEy/arcgis/rest/services/Tax_Parcels/FeatureServer",
             "https://services5.arcgis.com/D5NH3zpCRhpMEHEy/arcgis/rest/services/Tax_Parcels/FeatureServer?f=pjson",
-            "https://www.arcgis.com/sharing/rest/content/items/8f253ed11e144631b0c4b56ef6665ac8?f=pjson"
+            "https://www.arcgis.com/sharing/rest/content/items/8f253ed11e144631b0c4b56ef6665ac8?f=pjson",
+            "https://arcweb.lqpco.com/server/rest/services/Assessor/Tax_Parcels/FeatureServer/0",
+            "https://arcweb.lqpco.com/server/rest/services/Assessor/Tax_Parcels/MapServer/0",
+            "https://services5.arcgis.com/D5NH3zpCRhpMEHEy/arcgis/rest/services/Tax_Parcels/FeatureServer/0",
+            "https://www.arcgis.com/sharing/rest/content/items/d74f84e4865a481a94c07607eaf5fec3?f=json",
+            "https://www.arcgis.com/sharing/rest/content/items/cb178fd8fbbb48038ea375e7bd450e1d/data?f=json",
+            "https://www.lqpcomn.gov/DocumentCenter/View/758/2026-Fee-Schedule",
+            "https://www.lqpcomn.gov/DocumentCenter/View/899/Full-Agenda-Packet-6226#page=46"
           ],
           "sources": [
             {
               "inventory_id": "lac-qui-parle:county_arcgis_rest:1",
-              "name": "Lac qui Parle parcel dataset",
+              "name": "Lac qui Parle hosted Tax Parcels",
               "authority": "county-authorized-provider",
               "dataset_type": "ArcGIS REST",
-              "layer_id": null,
+              "layer_id": 0,
               "approved_public_links": [
                 {
-                  "label": "Official parcel source",
-                  "href": "https://services5.arcgis.com/D5NH3zpCRhpMEHEy/arcgis/rest/services/Tax_Parcels/FeatureServer"
+                  "label": "Hosted Tax Parcels layer (reported data edit 2020)",
+                  "href": "https://services5.arcgis.com/D5NH3zpCRhpMEHEy/arcgis/rest/services/Tax_Parcels/FeatureServer/0"
                 }
               ],
-              "review_date": "2026-10-06",
+              "review_date": "2026-12-07",
               "monitoring_decision": "candidate-low-frequency",
               "evidence": [
                 "https://services5.arcgis.com/D5NH3zpCRhpMEHEy/arcgis/rest/services/Tax_Parcels/FeatureServer",
                 "https://services5.arcgis.com/D5NH3zpCRhpMEHEy/arcgis/rest/services/Tax_Parcels/FeatureServer?f=pjson",
-                "https://www.arcgis.com/sharing/rest/content/items/8f253ed11e144631b0c4b56ef6665ac8?f=pjson"
+                "https://www.arcgis.com/sharing/rest/content/items/8f253ed11e144631b0c4b56ef6665ac8?f=pjson",
+                "https://services5.arcgis.com/D5NH3zpCRhpMEHEy/arcgis/rest/services/Tax_Parcels/FeatureServer/0"
               ]
+            },
+            {
+              "inventory_id": "lac-qui-parle:county_arcgis_rest:native-feature",
+              "name": "Lac qui Parle native Tax Parcels FeatureServer",
+              "authority": "county",
+              "dataset_type": "ArcGIS REST parcel polygon layer",
+              "layer_id": 0,
+              "approved_public_links": [
+                {
+                  "label": "County-published REST layer",
+                  "href": "https://arcweb.lqpco.com/server/rest/services/Assessor/Tax_Parcels/FeatureServer/0"
+                }
+              ],
+              "review_date": "2026-12-07",
+              "monitoring_decision": "not-assessed",
+              "evidence": [
+                "https://arcweb.lqpco.com/server/rest/services/Assessor/Tax_Parcels/FeatureServer/0",
+                "https://www.arcgis.com/sharing/rest/content/items/d74f84e4865a481a94c07607eaf5fec3?f=json",
+                "https://www.lqpcomn.gov/DocumentCenter/View/758/2026-Fee-Schedule"
+              ],
+              "geometry_type": "esriGeometryPolygon"
+            },
+            {
+              "inventory_id": "lac-qui-parle:county_arcgis_rest:native-map",
+              "name": "Lac qui Parle native Tax Parcels MapServer (viewer reference)",
+              "authority": "county",
+              "dataset_type": "ArcGIS REST parcel polygon layer",
+              "layer_id": 0,
+              "approved_public_links": [
+                {
+                  "label": "County-published REST layer",
+                  "href": "https://arcweb.lqpco.com/server/rest/services/Assessor/Tax_Parcels/MapServer/0"
+                }
+              ],
+              "review_date": "2026-12-07",
+              "monitoring_decision": "not-assessed",
+              "evidence": [
+                "https://arcweb.lqpco.com/server/rest/services/Assessor/Tax_Parcels/MapServer/0",
+                "https://www.arcgis.com/sharing/rest/content/items/cb178fd8fbbb48038ea375e7bd450e1d/data?f=json"
+              ],
+              "geometry_type": "esriGeometryPolygon"
             }
           ]
         },
@@ -15340,6 +15429,21 @@
           "url": "https://www.arcgis.com/sharing/rest/search?f=json&q=%28parcels+OR+parcel%29+AND+orgid%3A9OIuDHbyhmH91RfZ&num=100",
           "authority": "statewide",
           "finding": "Checked2026-10-06. Read all87 returned official state-organization parcel-search metadata records (orgId9OIuDHbyhmH91RfZ). No distinct parcel dataset for Red Lake was established; Aitkin/Itasca/Lake/Wabasha and metro/regional/statewide datasets are separate. Organization-scoped catalog and service directory are bounded inventories, not proof of repository-wide absence."
+        },
+        {
+          "url": "https://gismap.redlakecounty.gov/arcgis/rest/services/RedLake/RLC_TaxParcelViewer/MapServer/0",
+          "authority": "county",
+          "finding": "2026-12-07 metadata verified ArcGIS 10.9.1, Tax Parcel polygons, 34 fields including separate qualified owner, taxpayer and tax-year fields. One count-only request 14:59:46 UTC returned 4,215 features HTTP 200, 14 bytes. No data-edit timestamp or tax year values measured."
+        },
+        {
+          "url": "https://www.arcgis.com/sharing/rest/content/items/4bbf601a67f044acaeceeaf0c4585d36?f=json",
+          "authority": "county",
+          "finding": "County-owned public web map item includes as-is disclaimer with geographic liability-exclusion qualification; no unrestricted reuse inference."
+        },
+        {
+          "url": "https://www.arcgis.com/sharing/rest/content/items/4bbf601a67f044acaeceeaf0c4585d36/data?f=json",
+          "authority": "county",
+          "finding": "County Tax Parcel Viewer web map references RedLake/RLC_TaxParcelViewer/MapServer; layer 0 identified as Tax Parcel by metadata."
         }
       ],
       "review_log": {
@@ -15413,7 +15517,7 @@
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.",
+      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.\nDecember 7 currency follow-up: native viewer layer 4,215 polygons, state 4,200. No actual data-edit timestamp; native joined schema has qualified owner/taxpayer fields. Fee and bulk reuse review remains open; historical Public/MapServer/26 not retried. See docs/lqp-red-lake-currency-2026-12-07.md. No enrollment.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -15461,11 +15565,14 @@
         "county_arcgis_rest": {
           "review_status": "reviewed",
           "availability": "yes",
-          "review_date": "2026-10-06",
-          "finding": "Official parcel source evidence and current bounded metadata verify this REST dataset. Existing source-specific monitoring assessment retained; reachable service does not override fee or policy holds.",
+          "review_date": "2026-12-07",
+          "finding": "Historical Public/MapServer/26 remains a dated inventory entry, not newly verified. Official Tax Parcel Viewer MapServer/0 independently verified and count measured 4,215. State parcel observation 4,200, acquisition Oct 22 2025; no claim of product equivalence or native currency.",
           "evidence": [
             "https://gismap.redlakecounty.gov/arcgis/rest/services/RedLake/Public/MapServer/26",
-            "https://gismap.redlakecounty.gov/arcgis/rest/services/RedLake/Public/MapServer/26?f=pjson"
+            "https://gismap.redlakecounty.gov/arcgis/rest/services/RedLake/Public/MapServer/26?f=pjson",
+            "https://gismap.redlakecounty.gov/arcgis/rest/services/RedLake/RLC_TaxParcelViewer/MapServer/0",
+            "https://www.arcgis.com/sharing/rest/content/items/4bbf601a67f044acaeceeaf0c4585d36?f=json",
+            "https://www.arcgis.com/sharing/rest/content/items/4bbf601a67f044acaeceeaf0c4585d36/data?f=json"
           ],
           "sources": [
             {
@@ -15486,6 +15593,27 @@
                 "https://gismap.redlakecounty.gov/arcgis/rest/services/RedLake/Public/MapServer/26",
                 "https://gismap.redlakecounty.gov/arcgis/rest/services/RedLake/Public/MapServer/26?f=pjson"
               ]
+            },
+            {
+              "inventory_id": "red-lake:county_arcgis_rest:tax-parcel-viewer",
+              "name": "Red Lake Tax Parcel Viewer layer",
+              "authority": "county",
+              "dataset_type": "ArcGIS REST parcel polygon layer",
+              "layer_id": 0,
+              "approved_public_links": [
+                {
+                  "label": "Official viewer parcel REST layer",
+                  "href": "https://gismap.redlakecounty.gov/arcgis/rest/services/RedLake/RLC_TaxParcelViewer/MapServer/0"
+                }
+              ],
+              "review_date": "2026-12-07",
+              "monitoring_decision": "not-assessed",
+              "evidence": [
+                "https://gismap.redlakecounty.gov/arcgis/rest/services/RedLake/RLC_TaxParcelViewer/MapServer/0",
+                "https://www.arcgis.com/sharing/rest/content/items/4bbf601a67f044acaeceeaf0c4585d36?f=json",
+                "https://www.arcgis.com/sharing/rest/content/items/4bbf601a67f044acaeceeaf0c4585d36/data?f=json"
+              ],
+              "geometry_type": "esriGeometryPolygon"
             }
           ]
         },
