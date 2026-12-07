@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from .gac_standards import load_gac_standard, canonical_minnesota_county
+from .source_identity import endpoint_match
 
 
 @lru_cache(maxsize=1)
@@ -51,6 +52,13 @@ def direct_schema_assessment(source_id: str, source: dict) -> dict:
     slug = re.sub(r'[^a-z0-9]+', '-', county.casefold()).strip('-') if county else None
     if not record or not county or source.get('county_slug') != slug or source.get('category') != 'Parcels':
         return {'status': 'not-assessed', 'label': 'Direct feed not assessed', 'source_id': source_id}
+    identity = endpoint_match(source, [record['url']])
+    if identity is None and type(source.get('public_audit_endpoint_match')) is bool and 'url' not in source:
+        identity = source['public_audit_endpoint_match']
+    if identity is False or (identity is None and county in {'Douglas', 'Koochiching'}):
+        return {'status': 'not-assessed', 'label': 'Direct feed not assessed', 'source_id': source_id,
+                'name': source.get('name') or source_id, 'checked_at': record['checked_at'],
+                'evidence_url': record['url'], 'reason': 'Historical schema audit endpoint does not match the observed source.' if identity is False else 'Historical schema audit endpoint has not been matched to the observed source.'}
     schema = load_gac_standard('parcel')
     mandatory = {field['field'] for field in schema['fields'] if field['inclusion'] == 'Mandatory'}
     matched = set(record['matched_fields'])

@@ -13,6 +13,7 @@ from .watch import _EXECUTION_PROFILES
 from .parcel_access import INVENTORY_CATEGORIES, CountyPermission
 from .gac_standards import gac_payload
 from .direct_gac_schema import direct_schema_assessment
+from .source_identity import inventory_match
 from .public_values import (catalog_date, public_access_classification, safe_public_url, provider_edit_date, county_metadata_dates,
                             sanitize_source_metadata, safe_geometry_type, safe_file_type)
 
@@ -175,6 +176,10 @@ def compose_county_profiles(state: dict, research: dict[str, dict], *, now: dt.d
             for item in static.get('sources') or []:
                 sid = item.get('monitored_source_id') or item.get('inventory_id')
                 observed = direct.get(sid) if category in ('county_arcgis_rest', 'county_download', 'mngeo_public_repository') else None
+                if category == 'county_arcgis_rest' and slug in ('douglas', 'koochiching'):
+                    # Only a unique exact REST endpoint can join these disputed products.
+                    exact = [(key, value) for key, value in direct.items() if inventory_match(value, item) is True]
+                    sid, observed = exact[0] if len(exact) == 1 else (None, None)
                 composed.append(_source(item, observed, sid if observed else item.get('monitored_source_id'),
                                         state, now, freshness_policy,
                                         catalog=catalog if len(matched) == 1 and item is matched[0] else None))
@@ -200,7 +205,7 @@ def compose_county_profiles(state: dict, research: dict[str, dict], *, now: dt.d
         permission = CountyPermission.from_record(record) if record.get('monitoring') else None
         # A stored observation from a source the current decision blocks stays in
         # the profile as history, but it is not an active monitoring path.
-        active = {sid: source for sid, source in direct.items() if not CountyPermission.skip_reason(source, permission)}
+        active = {sid: source for sid, source in direct.items() if not CountyPermission.skip_reason(source, permission, presentation=True)}
         paths = ['county-direct'] if active else []
         if isinstance(members.get(name), dict):
             active[statewide_id] = statewide_source
@@ -212,9 +217,18 @@ def compose_county_profiles(state: dict, research: dict[str, dict], *, now: dt.d
         # The research dataset is the sole authority for monitoring decisions.
         decision = (record.get('monitoring') or {}).get('decision')
         permission_note = CountyPermission.public_note(permission)
-        if any(CountyPermission.public_review(source) and not CountyPermission.skip_reason(source, permission)
-               for source in direct.values()):
-            permission_note = None
+        active_direct = [source for sid, source in direct.items() if sid in active]
+        if active_direct:
+            notes = []
+            if any(CountyPermission.endpoint_host_class(source, presentation=True) == 'arcgis-online-service' for source in active_direct):
+                notes.append('ArcGIS Online hosted parcel source observed. This is not a county-operated server or evidence of affirmative county permission.')
+            if any(CountyPermission.endpoint_host_class(source, presentation=True) == 'unknown' for source in active_direct):
+                notes.append('County-direct observation present; endpoint hosting and applicable permission scope are unverified.')
+            if any(CountyPermission.public_review(source) for source in active_direct):
+                notes.append('A source-specific limited monitoring review is recorded.')
+            if any(CountyPermission.skip_reason(source, permission, presentation=True) for source in direct.values()):
+                notes.append('Other county-direct sources are paused or awaiting permission.')
+            permission_note = ' '.join(notes) or (permission_note if not any(CountyPermission.public_review(source) for source in active_direct) else None)
         profiles[slug] = {
             'schema_version': 1, 'county': county,
             'monitoring': {'active': bool(active), 'paths': paths, 'health': health, 'reporting': reporting,

@@ -192,19 +192,31 @@ class CountyPermission:
         return "/rest/services/" in path and ("/featureserver" in path or "/mapserver" in path)
 
     @staticmethod
+    def endpoint_host_class(source: dict, *, presentation: bool = False) -> str:
+        """Safe hosting category, not approval. Projected flags are display-only."""
+        if not CountyPermission._hostname(source):
+            value = source.get("public_endpoint_host_class") if presentation and "url" not in source else None
+            return value if value in ("county-server", "arcgis-online-service", "other-host", "unknown") else "unknown"
+        if CountyPermission.is_county_operated(source):
+            return "county-server"
+        if CountyPermission.is_county_agol_service(source):
+            return "arcgis-online-service"
+        return "other-host"
+
+    @staticmethod
     def _adapter(source: dict) -> str:
         raw = str((source or {}).get("adapter") or (source or {}).get("kind") or "").strip().lower().replace("-", "_")
         return CountyPermission._ADAPTER_ALIASES.get(raw, raw)
 
     @staticmethod
-    def _is_limited(source: dict, permission: dict | None) -> bool:
+    def _is_limited(source: dict, permission: dict | None, *, presentation: bool = False) -> bool:
         """details-and-count applies to this source's server (see ``constrain``)."""
         permission = CountyPermission._effective_for_source(source, permission)
         return bool(permission and not permission.get("stop_requested")
                     and (permission.get("scope") == "details-and-count"
                          or (permission.get("terms_decision") == "candidate-low-frequency"
                              and permission.get("check_scope") == "details-and-count"))
-                    and (CountyPermission.is_county_operated(source) or CountyPermission.is_county_agol_service(source)))
+                    and CountyPermission.endpoint_host_class(source, presentation=presentation) in {"county-server", "arcgis-online-service"})
 
     @staticmethod
     def public_review(source: dict) -> dict | None:
@@ -234,7 +246,7 @@ class CountyPermission:
                 "check_scope": "details-and-count"}
 
     @staticmethod
-    def skip_reason(source: dict, permission: dict | None) -> str | None:
+    def skip_reason(source: dict, permission: dict | None, *, presentation: bool = False) -> str | None:
         """Why this source must not be polled, or None when a check is allowed.
 
         ``hold-for-terms`` and ``not-appropriate`` block every county-direct
@@ -253,14 +265,15 @@ class CountyPermission:
             return "hold-for-terms"
         if permission and permission.get("terms_decision") == "not-appropriate" and CountyPermission.is_county_direct(source):
             return "not-appropriate"
-        county_server = CountyPermission.is_county_operated(source)
-        agol_service = CountyPermission.is_county_agol_service(source)
-        if permission and permission.get("stop_requested") and (county_server or agol_service):
+        host_class = CountyPermission.endpoint_host_class(source, presentation=presentation)
+        county_server = host_class == "county-server"
+        agol_service = host_class == "arcgis-online-service"
+        if permission and permission.get("stop_requested") and (county_server or agol_service or (presentation and host_class == "unknown")):
             return "stop-requested"
         if (permission and permission.get("reply") == "declined"
                 and CountyPermission.public_review(source) and CountyPermission.is_county_direct(source)):
             return "awaiting-permission"
-        if CountyPermission._is_limited(source, permission) and CountyPermission._adapter(source) not in CountyPermission.LIMITED_ADAPTERS:
+        if CountyPermission._is_limited(source, permission, presentation=presentation) and CountyPermission._adapter(source) not in CountyPermission.LIMITED_ADAPTERS:
             # The adapter cannot be reduced to metadata and a count; refuse it
             # before dispatch rather than send a broader request.
             return "awaiting-permission"
@@ -313,7 +326,7 @@ class CountyPermission:
     @staticmethod
     def display_status(source: dict, permission: dict | None) -> str | None:
         """Paused or awaiting-permission when this source must not be checked. Never an error."""
-        reason = CountyPermission.skip_reason(source, permission)
+        reason = CountyPermission.skip_reason(source, permission, presentation=True)
         if reason == "awaiting-permission":
             return "awaiting-permission"
         if reason in {"stop-requested", "hold-for-terms", "not-appropriate"}:
@@ -323,8 +336,8 @@ class CountyPermission:
     @staticmethod
     def note_for_source(source: dict, permission: dict | None) -> str | None:
         permission = CountyPermission._effective_for_source(source, permission)
-        if CountyPermission.skip_reason(source, permission):
-            return CountyPermission.public_note(permission)
+        if CountyPermission.skip_reason(source, permission, presentation=True):
+            return CountyPermission.public_note(permission) or "Checking paused under the current source permission rules."
         if review := CountyPermission.public_review(source):
             if review["mode"] == "file-update-metadata":
                 return "Limited check: file update details only. Watchtower does not download the file."
@@ -333,9 +346,15 @@ class CountyPermission:
             return None
         county_permitted = permission.get("scope") == "details-and-count" and permission.get("reply") == "permitted"
         candidate_limited = (permission.get("terms_decision") == "candidate-low-frequency"
-                             and CountyPermission._is_limited(source, permission))
+                             and CountyPermission._is_limited(source, permission, presentation=True))
         if county_permitted or candidate_limited:
             return CountyPermission.public_note(permission)
+        if CountyPermission.is_county_direct(source):
+            host = CountyPermission.endpoint_host_class(source, presentation=True)
+            if host == "arcgis-online-service":
+                return "ArcGIS Online hosted source. Hosting does not establish affirmative county permission."
+            if host == "unknown":
+                return "Source observation present; endpoint hosting and applicable permission scope are unverified."
         return None
 
     @staticmethod

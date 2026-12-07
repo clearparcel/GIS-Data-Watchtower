@@ -399,7 +399,7 @@ class PublicDashboardTests(unittest.TestCase):
             self.assertIn("One statewide source may include many counties", text)
             self.assertIn("2/87", page)
             self.assertIn("2 through MnGeo", page)
-            self.assertIn("1 directly from counties", page)
+            self.assertIn("0 directly from counties", page)
             self.assertIn('id="mngac-map"', page)
             self.assertIn("Public · read only", page)
             self.assertNotIn('class="sidebar"', page)
@@ -591,6 +591,7 @@ class PublicDashboardTests(unittest.TestCase):
         from clearparcel.datawatch.dashboard import render_mngac
         from clearparcel.datawatch.county_profile_panel import percentage_color_js, percentage_legend
         state = self._state()
+        state["sources"]["county-parcels-direct"]["url"] = "https://services3.arcgis.com/synthetic/arcgis/rest/services/Parcels/FeatureServer/0"
         state["sources"]["imagery"] = {"id": "imagery", "name": "Imagery", "category": "Imagery", "status": "ok"}
         public = sanitize_public_render_state(state)
         with patch("clearparcel.datawatch.public_dashboard._dashboard_state", return_value=public):

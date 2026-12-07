@@ -4,7 +4,9 @@ import datetime as dt
 import math
 
 from clearparcel.datawatch.watch import _EXECUTION_PROFILES as _PUBLIC_WORKERS
-from clearparcel.datawatch.direct_gac_schema import observed_standard_field_names
+from clearparcel.datawatch.direct_gac_schema import observed_standard_field_names, load_direct_schema_assessments
+from clearparcel.datawatch.parcel_access import CountyPermission, load_parcel_access
+from clearparcel.datawatch.source_identity import endpoint_match
 from clearparcel.datawatch.gac_standards import road_attribution_basis
 from clearparcel.datawatch.public_values import safe_public_url, sanitize_item_metadata, sanitize_source_metadata, _metadata_text, _display_text
 
@@ -299,6 +301,8 @@ def sanitize_public_render_state(state: dict) -> dict:
         if _worker_name(worker_name) and isinstance(worker, dict):
             public['workers'][worker_name] = _project(worker, _WORKER_SCHEMA)
 
+    # Only public inventory identifiers, never private endpoint URLs or hashes.
+    research = None
     for source_id, source in _records(state.get('sources')).items():
         if not _metadata_text(source_id) or not isinstance(source, dict):
             continue
@@ -317,6 +321,29 @@ def sanitize_public_render_state(state: dict) -> dict:
         metadata = sanitize_source_metadata(source)
         if metadata:
             summary['public_metadata'] = metadata
+            if metadata.get('adapter'):
+                summary['adapter'] = metadata['adapter']
+        if source.get('county_slug'):
+            host_class = CountyPermission.endpoint_host_class(source, presentation=True)
+            summary['public_endpoint_host_class'] = host_class
+        if source.get('category') == 'Parcels' and source.get('county_slug'):
+            audit = load_direct_schema_assessments().get(source_id)
+            if audit:
+                match = endpoint_match(source, [audit['url']])
+                if match is None and 'url' not in source and type(source.get('public_audit_endpoint_match')) is bool:
+                    match = source['public_audit_endpoint_match']
+                if match is not None:
+                    summary['public_audit_endpoint_match'] = match
+            if source['county_slug'] in ('douglas', 'koochiching'):
+                if research is None:
+                    research = load_parcel_access()
+                record = research['Douglas' if source['county_slug'] == 'douglas' else 'Koochiching']
+                items = record['source_inventory']['county_arcgis_rest']['sources']
+                if 'url' in source:
+                    summary['public_inventory_matches'] = sorted(item['inventory_id'] for item in items if endpoint_match(source, [link['href'] for link in item['approved_public_links']]) is True)
+                elif isinstance(source.get('public_inventory_matches'), list):
+                    allowed = {item['inventory_id'] for item in items}
+                    summary['public_inventory_matches'] = sorted(x for x in allowed if x in source['public_inventory_matches'])
 
         # Only public standard vocabulary: which MN GAC parcel names the feed
         # uses, so schema drift is visible without publishing its schema.

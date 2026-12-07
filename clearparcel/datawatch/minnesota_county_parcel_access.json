@@ -8756,6 +8756,16 @@
           "url": "https://enterprise.gisdata.mn.gov/aghost/rest/services/us_mn_state_mngeo/plan_parcels_open/FeatureServer/1",
           "authority": "statewide",
           "finding": "2026-12-06 county metadata confirms open parcel approval=true."
+        },
+        {
+          "url": "https://services3.arcgis.com/8mdusDCY0WncdJVw/arcgis/rest/services/KoochichingCountyParcels/FeatureServer/0",
+          "authority": "county",
+          "finding": "County-associated ArcGIS Online parcel item identifies polygon layer 0. Historical item metadata verified 2026-12-06; current counts, reuse terms and runtime identity not established."
+        },
+        {
+          "url": "https://services3.arcgis.com/8mdusDCY0WncdJVw/arcgis/rest/services/KoochichingCountyParcelDataPublish/FeatureServer/0",
+          "authority": "county",
+          "finding": "County-associated ArcGIS Online parcel item identifies polygon layer 0. Historical item metadata verified 2026-12-06; current counts, reuse terms and runtime identity not established."
         }
       ],
       "review_log": {
@@ -8885,11 +8895,15 @@
         "county_arcgis_rest": {
           "review_status": "reviewed",
           "availability": "yes",
-          "review_date": "2026-10-06",
-          "finding": "County home and Information Systems pages establish county GIS responsibility and link the Tax Parcel Viewer disclaimer; the viewer was not entered and no terms accepted. County Tax_Parcels service metadata identifies layer 0 Tax Parcels as esriGeometryPolygon. The old catalog state-repository ZIP is discovery only; a current distinct Commons parcel product/download was not resolved. ArcGIS serviceItemId could not be resolved through public ArcGIS Online item metadata. Neither technical public service reachability nor viewer courtesy establishes unattended authorization. Newly found service has no exact observed endpoint match.",
+          "review_date": "2026-12-06",
+          "finding": "County home and Information Systems pages establish county GIS responsibility and link the Tax Parcel Viewer disclaimer; the viewer was not entered and no terms accepted. County Tax_Parcels service metadata identifies layer 0 Tax Parcels as esriGeometryPolygon. The old catalog state-repository ZIP is discovery only; a current distinct Commons parcel product/download was not resolved. ArcGIS serviceItemId could not be resolved through public ArcGIS Online item metadata. Neither technical public service reachability nor viewer courtesy establishes unattended authorization. Newly found service has no exact observed endpoint match. Two distinct hosted polygon layers identified by public ArcGIS item metadata; do not equate them with the county-operated endpoint. Current runtime identity must be matched exactly.",
           "evidence": [
             "https://www.koochiching.gov/411/Tax-Parcel-Viewer-Disclaimer",
-            "https://gis.co.koochiching.mn.us/server/rest/services/Tax_Parcels/MapServer/0?f=pjson"
+            "https://gis.co.koochiching.mn.us/server/rest/services/Tax_Parcels/MapServer/0?f=pjson",
+            "https://www.arcgis.com/home/item.html?id=5a72ef140ef34358883ba02487d37eb4",
+            "https://services3.arcgis.com/8mdusDCY0WncdJVw/arcgis/rest/services/KoochichingCountyParcels/FeatureServer/0",
+            "https://www.arcgis.com/home/item.html?id=0423e15f0d9c489f8f52cdfa3eee9458",
+            "https://services3.arcgis.com/8mdusDCY0WncdJVw/arcgis/rest/services/KoochichingCountyParcelDataPublish/FeatureServer/0"
           ],
           "sources": [
             {
@@ -8909,6 +8923,46 @@
               "evidence": [
                 "https://www.koochiching.gov/411/Tax-Parcel-Viewer-Disclaimer",
                 "https://gis.co.koochiching.mn.us/server/rest/services/Tax_Parcels/MapServer/0?f=pjson"
+              ],
+              "geometry_type": "esriGeometryPolygon"
+            },
+            {
+              "inventory_id": "koochiching:county_arcgis_rest:KoochichingCountyParcels",
+              "name": "Historical hosted parcel layer",
+              "authority": "county",
+              "dataset_type": "ArcGIS Online parcel polygon layer",
+              "layer_id": 0,
+              "approved_public_links": [
+                {
+                  "label": "Published service identity (terms unresolved)",
+                  "href": "https://services3.arcgis.com/8mdusDCY0WncdJVw/arcgis/rest/services/KoochichingCountyParcels/FeatureServer/0"
+                }
+              ],
+              "review_date": "2026-12-06",
+              "monitoring_decision": "not-assessed",
+              "evidence": [
+                "https://www.arcgis.com/home/item.html?id=5a72ef140ef34358883ba02487d37eb4",
+                "https://services3.arcgis.com/8mdusDCY0WncdJVw/arcgis/rest/services/KoochichingCountyParcels/FeatureServer/0"
+              ],
+              "geometry_type": "esriGeometryPolygon"
+            },
+            {
+              "inventory_id": "koochiching:county_arcgis_rest:KoochichingCountyParcelDataPublish",
+              "name": "Hosted parcel publication",
+              "authority": "county",
+              "dataset_type": "ArcGIS Online parcel polygon layer",
+              "layer_id": 0,
+              "approved_public_links": [
+                {
+                  "label": "Published service identity (terms unresolved)",
+                  "href": "https://services3.arcgis.com/8mdusDCY0WncdJVw/arcgis/rest/services/KoochichingCountyParcelDataPublish/FeatureServer/0"
+                }
+              ],
+              "review_date": "2026-12-06",
+              "monitoring_decision": "not-assessed",
+              "evidence": [
+                "https://www.arcgis.com/home/item.html?id=0423e15f0d9c489f8f52cdfa3eee9458",
+                "https://services3.arcgis.com/8mdusDCY0WncdJVw/arcgis/rest/services/KoochichingCountyParcelDataPublish/FeatureServer/0"
               ],
               "geometry_type": "esriGeometryPolygon"
             }
