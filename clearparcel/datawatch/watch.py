@@ -24,6 +24,7 @@ import xml.parsers.expat
 from pathlib import Path
 from clearparcel.datawatch.data_freshness import publisher_updated_at as _publisher_updated_at, valid_expected_days as _valid_expected_days
 from clearparcel.datawatch.public_values import provider_edit_timestamp
+from clearparcel.datawatch.parcel_name_metrics import direct_name_candidate
 from clearparcel.datawatch.transport import RequestDeadline, PinnedURL, resolve_addresses, effective_proxy, guarded_opener
 from clearparcel.datawatch.file_lock import FileLock, atomic_write
 from clearparcel.datawatch import strict_json
@@ -1876,7 +1877,7 @@ def _arcgis_layer(source: dict, timeout: int) -> dict:
                 result["parcel_id_null_check_error"] = id_failed
             result["parcel_id_null_count"] = null_count
             profiles = {}
-            owner_field = _field_candidate(result["field_names"], ["owner_name","owner","tax_name","ownername"], ["owner"])
+            name_role, name_field = direct_name_candidate(result["field_names"])
             site_address_field = _field_candidate(result["field_names"], ["site_address","property_address","prop_addr","site_addr","physical_address"], ["siteaddr","site_addr","propaddr","prop_addr"])
             mailing_address_field = _field_candidate(result["field_names"], ["ownraddr1","owner_address","mail_address","mail_addr","tax_add_l1"], ["ownraddr","owner_addr","mail_addr"])
             # The parcel-ID profile reuses the single count above: one query, one result.
@@ -1884,7 +1885,7 @@ def _arcgis_layer(source: dict, timeout: int) -> dict:
                 {"field": id_field, "status": "unsupported", "error": id_failed}
                 if id_failed is not None else _completeness_from_missing(_sql_identifier(id_field), result.get("feature_count"), null_count)
             )
-            for label, field in (("owner", owner_field), ("site_address", site_address_field), ("mailing_address", mailing_address_field)):
+            for label, field in ((name_role, name_field), ("site_address", site_address_field), ("mailing_address", mailing_address_field)):
                 if field:
                     try:
                         profiles[label] = _field_completeness(source["url"], field, result.get("feature_count"), timeout,

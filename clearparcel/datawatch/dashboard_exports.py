@@ -10,6 +10,7 @@ import zipfile
 from clearparcel.datawatch.county_profile_exports import SUMMARY_FIELDS, county_profile_summary, county_profile_xlsx_sheets
 from clearparcel.datawatch.gac_standards import load_gac_standard, normalize_standard_key, standard_keys, road_attribution_basis
 from clearparcel.datawatch.gac_projection import county_field
+from clearparcel.datawatch.parcel_name_metrics import STANDARD_FIELDS, standard_parcel_metrics
 from clearparcel.datawatch.public_values import spreadsheet_cell, spreadsheet_text
 from clearparcel.datawatch.product import PRODUCT_NAME
 
@@ -114,6 +115,7 @@ def _snapshot_csv(snapshot: dict) -> str:
     fields = ["county","status","actively_monitored","monitoring_path","county_direct_access","county_direct_access_basis","statewide_open_access","county_direct_source_count","parcel_dataset_fee","fee_product","last_county_update","catalog_refresh_date","county_metadata_publication_date","county_metadata_content_date","public_data_approved","parcel_data_url","parcel_viewer_url","worker_provenance","stale_source_count","contact_names","contact_source","contact_source_url","contact_verified","mngac_record_count","mngac_fields_with_values","mngac_field_count","mngac_field_population_percent","mngac_mandatory_population_percent",
               "address_record_count","address_mandatory_population_percent","address_ng911_participant","address_gac_public_opt_in","address_submitted_at",
               "road_record_count","road_mandatory_population_percent","road_ng911_participant","road_gac_public_opt_in","road_submitted_at","road_attribution_basis","road_left_association_count","road_right_association_count","road_both_association_count","road_countywide_coverage"]
+    fields += ["parcel_" + field.lower() + "_" + metric for field in STANDARD_FIELDS for metric in ("populated", "record_count", "percent")]
     fields += ["profile_" + key for key in SUMMARY_FIELDS]
     directory = snapshot.get("county_directory")
     directory_fields = {}
@@ -131,6 +133,9 @@ def _snapshot_csv(snapshot: dict) -> str:
     for row in [snapshot]:
         writer.writerow({key: _csv_safe(value) for key, value in {
             **directory_fields,
+            **{"parcel_" + field.lower() + "_" + metric: values.get(metric)
+               for field, values in standard_parcel_metrics(((row.get("gac") or {}).get("parcel") or row.get("mngac") or {}).get("county"), ((row.get("gac") or {}).get("parcel") or row.get("mngac") or {}).get("fields")).items()
+               for metric in ("populated", "record_count", "percent")},
             **{"profile_" + key: value for key, value in county_profile_summary(row.get("parcel_source_profile") or {}).items()},
             "county": row.get("county"), "status": row.get("status"),
             "actively_monitored": row.get("actively_monitored"),
@@ -285,6 +290,7 @@ def _gac_xlsx_sheets(snapshot: dict) -> list[tuple[str, list[list]]]:
         "Populated records","Record count","Population percent","Road attribution basis"
     ]]
 
+    focus_rows = [["County", "Standard field", "Populated records", "Record count", "Population percent", "Observation UTC"]]
     for standard_key in standard_keys():
         data = gac.get(standard_key)
         if not isinstance(data, dict):
@@ -314,6 +320,9 @@ def _gac_xlsx_sheets(snapshot: dict) -> list[tuple[str, list[list]]]:
         for county_name, county, metadata in county_items:
             county = county if isinstance(county, dict) else {}
             metadata = metadata if isinstance(metadata, dict) else {}
+            if standard_key == "parcel":
+                for field, metrics in standard_parcel_metrics(county, data.get("fields")).items():
+                    focus_rows.append([county_name, field, metrics["populated"], metrics["record_count"], metrics["percent"], data.get("observed_at")])
             county_rows.append([
                 standard_key, county_name, county.get("record_count"),
                 county.get("field_population_percent"), county.get("mandatory_population_percent"),
@@ -359,7 +368,7 @@ def _gac_xlsx_sheets(snapshot: dict) -> list[tuple[str, list[list]]]:
         ("GAC Counties", county_rows),
         ("GAC Fields", field_rows),
         ("GAC Detail", detail_rows),
-    ]
+    ] + ([("Parcel PIN and name coverage", focus_rows)] if len(focus_rows) > 1 else [])
 
 
 def _snapshot_xlsx(snapshot: dict) -> bytes:

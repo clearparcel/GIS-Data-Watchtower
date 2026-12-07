@@ -21,6 +21,7 @@ from clearparcel.datawatch.gac_standards import (
 from clearparcel.datawatch.product import page_title
 from .dashboard_gac_counties import navigation, resolve_county, county_map, render_county_results
 from .dashboard_copy import COMPLETENESS_NOTE
+from .parcel_name_metrics import standard_parcel_metrics
 
 
 def _n(value) -> str:
@@ -595,6 +596,7 @@ def _gac_county_payload(state: dict, standard_key: str, county_name: str, *, dat
         "mandatory_population_percent": (county or {}).get("mandatory_population_percent"),
         "fields": data.get("fields") or {},
         "county": county,
+        **({"parcel_field_population": standard_parcel_metrics(county, data.get("fields"))} if standard_key == "parcel" else {}),
         "metadata": metadata if isinstance(metadata, dict) else {},
     }
 

@@ -12455,6 +12455,11 @@
           "url": "https://cms9files.revize.com/murraycounty/12-20-2022%20Board%20Packet.pdf#page=10",
           "authority": "county",
           "finding": "December 20, 2022 Board packet contains proposed 2023 GIS rates: parcel shapefile $300, road/address shapefile $250 each. Indexed historical draft, adoption and current applicability unverified."
+        },
+        {
+          "url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b/info/metadata/metadata.xml?format=default&output=html",
+          "authority": "statewide",
+          "finding": "MnGeo November 17, 2026 publication metadata identifies September 2 correction of Murray OWNER_NAME. Saved Watchtower observation 2026-12-07T11:02:05.809808+00:00: 10,212/10,214 populated (99.98%). Population does not certify semantics or uniqueness."
         }
       ],
       "review_log": {
@@ -12526,7 +12531,7 @@
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.\n2026-12-07 research reconciliation: Current paid native route requires adopted schedule. Expanded review methodology agreed; exact MU-01?MU-30 owner acceptance not recovered. Evidence correction only; no approval closure or monitoring change.",
+      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.\n2026-12-07 research reconciliation: Current paid native route requires adopted schedule. Expanded review methodology agreed; exact MU-01?MU-30 owner acceptance not recovered. Evidence correction only; no approval closure or monitoring change.\nDecember 7: MnGeo upstream field mapping correction reconfirmed in saved standardized population results. See docs/statewide-review-2026-12-07.md. No new provider checks or permission changes.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -17500,6 +17505,11 @@
           "url": "https://www.arcgis.com/sharing/rest/content/items/5f05e9148b4a4fe58b04d62e37decff2?f=pjson",
           "authority": "county-authorized-provider",
           "finding": "County Data - Geospatial explicitly provides free GIS parcel data and links official Open Data. Native Tax Parcels About advertises Download; public county item and exact MapServer/7 metadata identify Parcels, esriGeometryPolygon. Published no-warranty/use-at-risk disclaimer reviewed; restriction on use in states disallowing liability exclusions retained. State Standard Tax Parcels /6 is a distinct product and receives no native observation identity. Optional null-geometry QA behavior is unchanged."
+        },
+        {
+          "url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b/info/metadata/metadata.xml?format=default&output=html",
+          "authority": "statewide",
+          "finding": "MnGeo November 17, 2026 publication metadata identifies September 2 correction of St. Louis STATE_PIN. Saved Watchtower observation 2026-12-07T11:02:05.809808+00:00: 186,323/186,323 populated (100.00%). Population does not certify semantics or uniqueness."
         }
       ],
       "review_log": {
@@ -17590,7 +17600,7 @@
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "County Data - Geospatial explicitly provides free GIS parcel data and links official Open Data. Native Tax Parcels About advertises Download; public county item and exact MapServer/7 metadata identify Parcels, esriGeometryPolygon. Published no-warranty/use-at-risk disclaimer reviewed; restriction on use in states disallowing liability exclusions retained. State Standard Tax Parcels /6 is a distinct product and receives no native observation identity. Optional null-geometry QA behavior is unchanged.",
+      "comments": "County Data - Geospatial explicitly provides free GIS parcel data and links official Open Data. Native Tax Parcels About advertises Download; public county item and exact MapServer/7 metadata identify Parcels, esriGeometryPolygon. Published no-warranty/use-at-risk disclaimer reviewed; restriction on use in states disallowing liability exclusions retained. State Standard Tax Parcels /6 is a distinct product and receives no native observation identity. Optional null-geometry QA behavior is unchanged.\nDecember 7: MnGeo upstream field mapping correction reconfirmed in saved standardized population results. See docs/statewide-review-2026-12-07.md. No new provider checks or permission changes.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",

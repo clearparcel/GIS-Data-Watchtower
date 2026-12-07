@@ -8,6 +8,7 @@ from clearparcel.datawatch.direct_gac_schema import observed_standard_field_name
 from clearparcel.datawatch.parcel_access import CountyPermission, load_parcel_access
 from clearparcel.datawatch.source_identity import endpoint_match
 from clearparcel.datawatch.gac_standards import road_attribution_basis
+from clearparcel.datawatch.parcel_name_metrics import normalized_direct_profiles
 from clearparcel.datawatch.public_values import safe_public_url, sanitize_item_metadata, sanitize_source_metadata, _metadata_text, _display_text
 
 
@@ -109,8 +110,8 @@ _COMPLETENESS_SCHEMA = {'field': _metadata_text, 'missing': _public_count, 'popu
 
 def _sanitize_completeness(value: object) -> dict:
     return {key: _project(record, _COMPLETENESS_SCHEMA)
-            for key, record in _records(value).items()
-            if key in ('parcel_id', 'owner', 'site_address', 'mailing_address') and isinstance(record, dict)}
+            for key, record in normalized_direct_profiles(value).items()
+            if key in ('parcel_id', 'owner', 'taxpayer', 'site_address', 'mailing_address') and isinstance(record, dict)}
 
 
 def _sanitize_catalog_records(records: object) -> dict:

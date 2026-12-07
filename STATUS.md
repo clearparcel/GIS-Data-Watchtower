@@ -1,5 +1,9 @@
 # Project status
 
+## December 7 statewide currency and parcel-name reporting candidate
+
+The [statewide screening ledger](docs/statewide-review-2026-12-07.md) compares all 87 saved county parcel observations with the candidate registry and screens the 66 outside the recent detailed review set. MnGeo September corrections to St. Louis STATE_PIN and Murray OWNER_NAME are reflected in current field-population results. New candidate reporting separates owner and taxpayer name fields without adding direct-source queries. Detailed source currency and policy reviews, exact-head CI and release acceptance remain outstanding.
+
 ## December 6 county research update (development only)
 
 Initial research corrections and outstanding approval mapping are recorded in the [December 6 implementation ledger](docs/county-research-update-2026-12-06.md). Roseau remains open. No production release or monitoring configuration change is claimed. A separate PI-20 development candidate corrects either-side road attribution while preserving unique statewide statistics and labeling retained legacy observations. Live verification and release acceptance remain pending. A separate endpoint-reconciliation candidate preserves safe hosting categories through public projection and prevents disputed Douglas/Koochiching observations from inheriting unmatched inventory or schema evidence; current production endpoint receipts remain outstanding. The December 7 second research tranche updates evidence for thirteen additional counties, including fee distinctions and Dodge statewide participation, while preserving all runtime monitoring decisions. Exact approval-ID mapping and unresolved evidence remain open.

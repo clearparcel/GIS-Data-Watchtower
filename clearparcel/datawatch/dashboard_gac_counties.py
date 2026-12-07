@@ -11,6 +11,7 @@ from .county_profile_panel import percentage_color, percentage_legend, profile_t
 from .direct_gac_schema import direct_schema_assessment
 from .gac_standards import gac_defaults, load_gac_standard, standard_field_counts, standard_keys, observation_grouping_note, road_attribution_basis
 from .product import page_title
+from .parcel_name_metrics import standard_parcel_metrics
 from .dashboard_copy import COMPLETENESS_NOTE, requirement_label, technical_field_details
 
 LABELS = {'parcel': 'Parcels', 'address': 'Address Points', 'road': 'Road Centerlines'}
@@ -154,6 +155,12 @@ def render_county_results(config: dict, standard_key: str, county: dict | None) 
                          f'both sides: {_count(stats.get("both_association_count"))}. '
                          'Either-side count counts each segment only once in this county.</p>')
             if standard_key == 'parcel':
+                focus = standard_parcel_metrics(stats, data.get('fields'))
+                focus_rows = ''.join(f'<tr><th scope="row">{esc(field)}</th><td>{_count(metric["populated"])}</td><td>{_count(metric["record_count"])}</td><td>{_percent(metric["percent"])}</td></tr>' for field, metric in focus.items())
+                body += ('<section class="card"><h3>Identifier, owner and taxpayer field population</h3>'
+                         '<p>Standardized MnGeo fields are measured separately. No data is not zero. Population does not certify uniqueness, identity, or legal ownership.</p>'
+                         '<div class="table-scroll"><table><thead><tr><th>Standard field</th><th>Populated</th><th>Records</th><th>Share filled</th></tr></thead><tbody>'
+                         + focus_rows + '</tbody></table></div></section>')
                 labels = standard_field_counts(schema=schema)
                 body += (f'<details class="profile-evidence"><summary>About the map percentages</summary><p class="subtext">The {labels["mandatory_words"]} mandatory fields can yield identical percentages across '
                          'counties even when all-field population differs. The parcel map compares all '

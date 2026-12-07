@@ -6,6 +6,7 @@ from clearparcel.datawatch.data_freshness import HISTORY_LIMIT as FRESHNESS_HIST
 from clearparcel.datawatch.product import PRODUCT_NAME, page_title
 from .dashboard_activity import compact_time, render_attention, change_events, render_change_list
 from .dashboard_source import measurement, duration, check_timing, RESULTS
+from .parcel_name_metrics import normalized_direct_profiles
 
 
 def _county_direct_parcels(source_id: str, source: dict) -> bool:
@@ -190,22 +191,24 @@ def render_dashboard(config: dict, *, sources_only: bool = False) -> str:
     quality_chart = _dashboard._bar_chart(sorted(null_ids, key=lambda x:x[1], reverse=True), title="Parcel records missing an ID")
     duplicate_chart = _dashboard._bar_chart(sorted(duplicate_ids, key=lambda x:x[1], reverse=True), title="Records that share the same parcel ID")
     geometry_chart = _dashboard._bar_chart(sorted(null_geometry, key=lambda x:x[1], reverse=True), title="Parcel records with no mapped shape")
-    owner_complete=[]; site_address_complete=[]; mailing_address_complete=[]
+    owner_complete=[]; taxpayer_complete=[]; site_address_complete=[]; mailing_address_complete=[]
     for sid,src in sources.items():
         if not _county_direct_parcels(sid, src): continue
-        profiles=src.get("completeness_profiles") or {}
+        profiles=normalized_direct_profiles(src.get("completeness_profiles"))
         if isinstance((profiles.get("owner") or {}).get("complete_percent"), (int,float)): owner_complete.append((src.get("name") or sid, profiles["owner"]["complete_percent"]))
+        if isinstance((profiles.get("taxpayer") or {}).get("complete_percent"), (int,float)): taxpayer_complete.append((src.get("name") or sid, profiles["taxpayer"]["complete_percent"]))
         if isinstance((profiles.get("site_address") or {}).get("complete_percent"), (int,float)): site_address_complete.append((src.get("name") or sid, profiles["site_address"]["complete_percent"]))
         if isinstance((profiles.get("mailing_address") or {}).get("complete_percent"), (int,float)): mailing_address_complete.append((src.get("name") or sid, profiles["mailing_address"]["complete_percent"]))
-    owner_chart=_dashboard._bar_chart(sorted(owner_complete,key=lambda x:x[1]),title="Records with an owner name",suffix="%")
+    owner_chart=_dashboard._bar_chart(sorted(owner_complete,key=lambda x:x[1]),title="Records with an owner-name candidate",suffix="%")
+    taxpayer_chart=_dashboard._bar_chart(sorted(taxpayer_complete,key=lambda x:x[1]),title="Records with a taxpayer-name candidate",suffix="%")
     site_address_chart=_dashboard._bar_chart(sorted(site_address_complete,key=lambda x:x[1]),title="Records with a property address",suffix="%")
-    mailing_address_chart=_dashboard._bar_chart(sorted(mailing_address_complete,key=lambda x:x[1]),title="Records with an owner mailing address",suffix="%")
+    mailing_address_chart=_dashboard._bar_chart(sorted(mailing_address_complete,key=lambda x:x[1]),title="Records with a mailing-address candidate",suffix="%")
     multipart = [(src.get("name") or sid, src.get("geometry_sample_multipart_percent")) for sid,src in sources.items() if _county_direct_parcels(sid, src) and isinstance(src.get("geometry_sample_multipart_percent"),(int,float))]
     complexity = [(src.get("name") or sid, src.get("geometry_sample_avg_vertices")) for sid,src in sources.items() if _county_direct_parcels(sid, src) and isinstance(src.get("geometry_sample_avg_vertices"),(int,float))]
     multipart_chart=_dashboard._bar_chart(sorted(multipart,key=lambda x:x[1],reverse=True),title="Sampled parcel shapes with multiple parts or holes",suffix="%")
     complexity_chart=_dashboard._bar_chart(sorted(complexity,key=lambda x:x[1],reverse=True),title="Average parcel-shape complexity")
     body += '<div class="section-head"><div><h2>Parcel-source quality</h2><p>Comparative quality indicators for directly monitored county parcel layers.</p></div></div>'
-    body += f'<div class="grid"><div class="card">{county_counts_chart}</div><div class="card">{county_fields_chart}</div></div><div class="grid"><div class="card">{quality_chart}</div><div class="card">{duplicate_chart}</div><div class="card">{geometry_chart}</div></div><div class="grid"><div class="card">{owner_chart}</div><div class="card">{site_address_chart}</div><div class="card">{mailing_address_chart}</div></div><div class="grid"><div class="card">{multipart_chart}</div><div class="card">{complexity_chart}</div></div>'
+    body += f'<div class="grid"><div class="card">{county_counts_chart}</div><div class="card">{county_fields_chart}</div></div><div class="grid"><div class="card">{quality_chart}</div><div class="card">{duplicate_chart}</div><div class="card">{geometry_chart}</div></div><div class="grid"><div class="card">{owner_chart}</div><div class="card">{taxpayer_chart}</div><div class="card">{site_address_chart}</div><div class="card">{mailing_address_chart}</div></div><div class="grid"><div class="card">{multipart_chart}</div><div class="card">{complexity_chart}</div></div>'
     body += "</details>"
     return _dashboard._layout(PRODUCT_NAME, body, csrf_token=str(config.get("_csrf_token") or ""))
 
