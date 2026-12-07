@@ -34,7 +34,10 @@ class CountyProfilesTests(unittest.TestCase):
         matching = {name: item for name, record in research.items()
             for item in record['source_inventory']['mngac_public_parcels']['sources']
             if official in item.get('evidence', [])}
-        self.assertEqual(len(matching), 59)
+        expected = {name for name, record in research.items()
+                    if record['statewide_open_coverage']['available'] is True}
+        self.assertEqual(set(matching), expected)
+        self.assertIn('Dodge', matching)
         members = {name: {'record_count': i} for i, name in enumerate(matching)}
         members[next(iter(matching))]['record_count'] = None
         state = {'sources': {'mn-state-parcels': {'category': 'Parcels', 'status': 'ok',

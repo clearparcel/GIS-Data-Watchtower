@@ -71,6 +71,28 @@ For Douglas and Koochiching, a live observation attaches to a reviewed REST inve
 
 Acceptance still requires authorized read-only comparison against the actual configured endpoints and current worker observations, review of older inventory joins for other counties, and independent post-release validation of public profiles, source pages and exports. No production configuration change is claimed. Roseau remains open.
 
+## December 7 ? second county research tranche (development candidate)
+
+The remaining thirteen county records now have an initial evidence reconciliation. These changes are not full approval-ID closure, independent live acceptance, or a production release. Earlier review notes and unresolved categories remain relevant. In particular, exact numbered approval text has not been recovered in full, and Murray's earlier methodological agreement cannot by itself establish approval of all MU-01?MU-30. All thirteen monitoring objects and all other county records are unchanged. No direct provider requests, production configuration changes or activation were made. Roseau remains open and unchanged.
+
+| County | Implemented in this tranche | Remaining evidence or implementation |
+| --- | --- | --- |
+| Freeborn | 2026 fee-based basic GIS bundle $100; distinguish enhanced and tax spreadsheet | Reconfirm original fee page image (indexed table available), historical policies, waivers, recurring route, correspondence |
+| Kanabec | 2020 adopted paid feature-layer route, distinct tax rate, resolution and policy | Current fee amendments and terms, agreement scope and exact acquisition costs |
+| Aitkin | 2021 open-data adoption; sanitized scoped Oct 23 affirmative monitoring and free-data findings | Resolve blocked review categories before classification publication; source-specific permission encoding/activation separately reviewed |
+| Stearns | Official free/no-license statement and distinct standard/owner parcel archive evidence | Legacy directory is deprecated; current download/REST identity, historical instruments and counts |
+| Norman | Dated 2026 fee schedule and separation of maps/plat book charges | Current native REST products, old shared host, GIS-specific policy and names |
+| Lake of the Woods | Resolution 2025-09-02 and distinction between policy adoption and working download | Current native publication, terms and endpoint verification |
+| Dodge | Saved December 7 public snapshot confirms MnGeo approval and 12,364 parcels; statewide inventory corrected | Supplemental Hub/ZIP/REST product mapping, road ZIP issue, reuse evidence |
+| Big Stone | Free advertised product and separate historic property-tax charges; auto-reply not permission | Complete blocked policy review before classification; exact archive/REST identities, current fees |
+| Olmsted | 2019 resolution date; scoped REST preference and planned early-2027 schema change | Separate applicable agreements, exact composite/individual layer identity, data currency |
+| Ramsey | Resolution 2014-051 corrected, distinct products | Recover original instruments and six exact service identities before joining observations |
+| Rice | 2026 electronic parcel-file hourly fee evidence; preserve uncertain native download | Original document retrieval, current acquisition/terms, remaining R1-R20 work |
+| Murray | Historic proposed shapefile fees recorded as proposal only; classification reopened | Confirm adopted and current pricing, exact approval list, contacts and source identities |
+| Pine | January 16, 2024 published GIS/CAMA rates distinguished; classification reopened | Confirm present parcel-specific rate and route, exact remaining requirements |
+
+No unknown price was promoted to a current fixed dataset quote. Existing classification schema requires completed access review before publishing a detailed classification; Aitkin and Big Stone have positive free-data evidence but still-blocked review areas, so their classification remains pending. Do not confuse the completion of this development tranche with full county research or approval completion. Source/fee provenance is recorded in the registry. Public snapshot verification for Dodge reads an existing Watchtower observation, not a fresh county or MnGeo provider request. Static records do not override current live counts.
+
 ## Acceptance boundaries
 
 - Verify all 87 research records offline. Run the repository-required unit suite, compileall, status synchronization check and diff check. Review changed files and stage only intended files.

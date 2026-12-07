@@ -4,7 +4,7 @@
   "counties": [
     {
       "county": "Aitkin",
-      "review_date": "2026-10-06",
+      "review_date": "2026-12-07",
       "research_complete": false,
       "official_county_url": "https://www.co.aitkin.mn.us/",
       "parcel_page_url": "https://www.co.aitkin.mn.us/departments/gis/",
@@ -13,7 +13,7 @@
       "fee_policy_url": null,
       "parcel_dataset_fee": null,
       "fee_product": null,
-      "evidence_note": "County GIS page links GIS Data Download to Commons. Rendered distinct Tax Parcels About page advertises a public download and identifies county ParcelTaxData/0; this is separate from the statewide compilation. The 2026-02-23 metadata ordering instructions refer to current distribution procedures and prices without specifying a parcel dataset fee. The public route and requested-product pricing scope need reconciliation before an unattended access decision.",
+      "evidence_note": "Standard published parcel GIS access is free according to October 23 county correspondence and the 2021 open-data adoption record. County ParcelTaxData and Commons link are related routes; statewide MnGeo aggregation is separate. Classification remains pending in this schema because other review areas remain blocked. The scoped affirmative monitoring response is recorded as evidence only, not a blanket permission or runtime enrollment.",
       "source_authority": "county-authorized-provider",
       "usable_direct_machine_readable_source": false,
       "monitoring": {
@@ -58,6 +58,16 @@
           "url": "https://www.arcgis.com/sharing/rest/content/items/3cd285cbb13a43478d42e2ade3915403/info/metadata/metadata.xml?format=default&output=html",
           "authority": "county-authorized-provider",
           "finding": "Read 2026-02-23 metadata. Distribution describes shapefile via email/CD/FTP and instructs users to call for current procedures and prices; no actual parcel dataset fee amount is stated. Separate current public Commons/REST route remains verified."
+        },
+        {
+          "url": "https://metrogis.org/projects/free-plus-open-data/",
+          "authority": "statewide",
+          "finding": "MetroGIS records July 27, 2021 county open-data resolution adoption; public standard data free, special requests may differ."
+        },
+        {
+          "url": "https://www.co.aitkin.mn.us/",
+          "authority": "county",
+          "finding": "County GIS coordinator confirmed no charge for GIS data on October 23, 2026, and agreed to the described once-daily read-only parcel service checks (details, count, small geometry sample; no full-layer download). Sanitized correspondence finding; not a general redistribution license or authorization for other services."
         }
       ],
       "review_log": {
@@ -103,11 +113,11 @@
           ]
         },
         "fee_schedule": {
-          "status": "blocked",
-          "note": "County-direct distribution/product pricing scope remains unresolved. County GIS page links GIS Data Download to Commons. Rendered distinct Tax Parcels About page advertises a public download and identifies county ParcelTaxData/0; this is separate from the statewide compilation. The 2026-02-23 metadata ordering instructions refer to current distribution procedures and prices without specifying a parcel dataset fee. The public route and requested-product pricing scope need reconciliation before an unattended access decision.",
+          "status": "reviewed",
+          "note": "County GIS coordinator confirmed free GIS data; historical pricing metadata and special-request terms to reconcile.",
           "urls": [
-            "https://www.co.aitkin.mn.us/departments/gis/",
-            "https://www.arcgis.com/sharing/rest/content/items/3cd285cbb13a43478d42e2ade3915403/info/metadata/metadata.xml?format=default&output=html"
+            "https://www.co.aitkin.mn.us/",
+            "https://metrogis.org/projects/free-plus-open-data/"
           ]
         },
         "request_forms": {
@@ -119,10 +129,10 @@
           ]
         },
         "resolutions_ordinances": {
-          "status": "not-applicable",
-          "note": "No request/order/fee inference is required for the verified published parcel product; other delivery forms and ancillary fees are outside this positive product conclusion. County GIS page links GIS Data Download to Commons. Rendered distinct Tax Parcels About page advertises a public download and identifies county ParcelTaxData/0; this is separate from the statewide compilation. The 2026-02-23 metadata ordering instructions refer to current distribution procedures and prices without specifying a parcel dataset fee. The public route and requested-product pricing scope need reconciliation before an unattended access decision.",
+          "status": "reviewed",
+          "note": "MetroGIS confirms July 27, 2021 adoption; exact adopted instrument and current disclaimer to reconcile.",
           "urls": [
-            "https://www.co.aitkin.mn.us/departments/gis/"
+            "https://metrogis.org/projects/free-plus-open-data/"
           ]
         },
         "authorized_portals": {
@@ -148,7 +158,7 @@
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "County GIS page links GIS Data Download to Commons. Rendered distinct Tax Parcels About page advertises a public download and identifies county ParcelTaxData/0; this is separate from the statewide compilation. The 2026-02-23 metadata ordering instructions refer to current distribution procedures and prices without specifying a parcel dataset fee. The public route and requested-product pricing scope need reconciliation before an unattended access decision.",
+      "comments": "County GIS page links GIS Data Download to Commons. Rendered distinct Tax Parcels About page advertises a public download and identifies county ParcelTaxData/0; this is separate from the statewide compilation. The 2026-02-23 metadata ordering instructions refer to current distribution procedures and prices without specifying a parcel dataset fee. The public route and requested-product pricing scope need reconciliation before an unattended access decision.\n2026-12-07 research reconciliation: Free acquisition finding established. Scoped October 23 monitoring response requires endpoint-specific reconciliation; retain prior runtime decision and do not populate a countywide full/details-and-count grant. Remaining classification review gates need resolution.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -1291,7 +1301,7 @@
     },
     {
       "county": "Big Stone",
-      "review_date": "2026-10-06",
+      "review_date": "2026-12-07",
       "research_complete": false,
       "official_county_url": "https://bigstonecounty.gov/",
       "parcel_page_url": "https://bigstonecounty.gov/",
@@ -1300,7 +1310,7 @@
       "fee_policy_url": null,
       "parcel_dataset_fee": null,
       "fee_product": null,
-      "evidence_note": "County homepage and county REST layer returned 403; no restriction bypass. MnGeo links county Tax Parcels Hub; rendered About metadata identifies an authoritative public downloadable county parcel dataset and item API confirms county publisher and as-is license. This establishes the advertised download product independently of blocked endpoint verification. Full county-direct policy review and unattended service access remain unresolved.",
+      "evidence_note": "County Tax Parcels Hub advertises a free published parcel product. Prior historical ZIP and REST are distinct observations. Property-tax spreadsheet and preparation fees are separate. Current county policy review remains incomplete and previous HTTP 403 must not be bypassed.",
       "source_authority": "county-authorized-provider",
       "usable_direct_machine_readable_source": false,
       "monitoring": {
@@ -1350,6 +1360,11 @@
           "url": "https://data-bigstonecounty.opendata.arcgis.com/datasets/tax-parcels/about",
           "authority": "county",
           "finding": "Official parcel download advertisement/metadata reviewed. County homepage and county REST layer returned 403; no restriction bypass. MnGeo links county Tax Parcels Hub; rendered About metadata identifies an authoritative public downloadable county parcel dataset and item API confirms county publisher and as-is license. This establishes the advertised download product independently of blocked endpoint verification. Full county-direct policy review and unattended service access remain unresolved."
+        },
+        {
+          "url": "https://bigstonecounty.gov/wp-content/uploads/2025/02/2025-Fee-Schedule.pdf",
+          "authority": "county",
+          "finding": "2025 schedule separately prices property-tax Excel/CSV at $0.10 per record; general electronic preparation $40/hour with $10 minimum. No verified charge on the published Tax Parcels Hub download; current fee schedule applicability unresolved."
         }
       ],
       "review_log": {
@@ -1395,10 +1410,10 @@
           ]
         },
         "fee_schedule": {
-          "status": "blocked",
-          "note": "County-direct distribution/product pricing scope remains unresolved. County homepage and county REST layer returned 403; no restriction bypass. MnGeo links county Tax Parcels Hub; rendered About metadata identifies an authoritative public downloadable county parcel dataset and item API confirms county publisher and as-is license. This establishes the advertised download product independently of blocked endpoint verification. Full county-direct policy review and unattended service access remain unresolved.",
+          "status": "reviewed",
+          "note": "Separate property-tax and preparation charges in 2025 schedule; 2026 applicability not confirmed.",
           "urls": [
-            "https://bigstonecounty.gov/"
+            "https://bigstonecounty.gov/wp-content/uploads/2025/02/2025-Fee-Schedule.pdf"
           ]
         },
         "request_forms": {
@@ -1438,7 +1453,7 @@
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "County homepage and county REST layer returned 403; no restriction bypass. MnGeo links county Tax Parcels Hub; rendered About metadata identifies an authoritative public downloadable county parcel dataset and item API confirms county publisher and as-is license. This establishes the advertised download product independently of blocked endpoint verification. Full county-direct policy review and unattended service access remain unresolved.",
+      "comments": "County homepage and county REST layer returned 403; no restriction bypass. MnGeo links county Tax Parcels Hub; rendered About metadata identifies an authoritative public downloadable county parcel dataset and item API confirms county publisher and as-is license. This establishes the advertised download product independently of blocked endpoint verification. Full county-direct policy review and unattended service access remain unresolved.\n2026-12-07 research reconciliation: Free published route established; classification remains pending under current schema due to unresolved review areas. October 23 monitoring inquiry received automatic response only; no affirmative permission or refusal. Do not attach direct REST counts to ZIP or activate new polling.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -4836,7 +4851,7 @@
     },
     {
       "county": "Dodge",
-      "review_date": "2026-10-05",
+      "review_date": "2026-12-07",
       "research_complete": true,
       "official_county_url": "https://dodgecountymn.gov/",
       "parcel_page_url": "https://dodgecountymn.gov/departments/land_records/gis.php",
@@ -4911,6 +4926,11 @@
           "url": "https://dodge-county-hub-goodhueco.hub.arcgis.com/pages/contactdatarequests",
           "authority": "county-authorized-provider",
           "finding": "Checked2026-10-06. Rendered official Open Data and Contacts page explicitly offers free/open Dodge parcel ZIP, weekly updates and an as-is disclaimer. Custom data requests are separately priced. No download or terms acceptance was performed."
+        },
+        {
+          "url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
+          "authority": "statewide",
+          "finding": "December 7, 2026 saved Watchtower public snapshot reports MnGeo open approval true and statewide parcel observation 12,364 polygons. Historical October 6 absence is superseded for current coverage. Count is dated saved observation, not a new direct provider query."
         }
       ],
       "review_log": {
@@ -4971,7 +4991,7 @@
         },
         "statewide_context": {
           "status": "reviewed",
-          "note": "Official 2026-10-06 dataset metadata does not list this county; current aggregate membership takes precedence in profile composition.",
+          "note": "December 7 saved public snapshot confirms statewide participation and coverage.",
           "urls": [
             "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson"
           ]
@@ -4979,22 +4999,42 @@
       },
       "county_direct_classification": "free-parcel-data",
       "statewide_open_coverage": {
-        "available": false,
+        "available": true,
         "source": "MnGeo Plan Parcels Open",
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
-        "verified_date": "2026-10-06"
+        "verified_date": "2026-12-07"
       },
-      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.",
+      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.\n2026-12-07 research reconciliation: Keep native ZIP separate from MnGeo. Supplemental review identifies multiple Hub products, distinct REST versus ZIP counts and incomplete road ZIP; exact product URLs and acquisition/redistribution evidence still need reconciliation. No new source activation.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
-          "availability": "no",
-          "review_date": "2026-10-06",
-          "finding": "Dodge is not included in the official dated 59-county compilation. County-direct fee/policy scope is independent.",
+          "availability": "yes",
+          "review_date": "2026-12-07",
+          "finding": "Statewide open parcel coverage confirmed in saved Watchtower snapshot December 7, 2026; independent from county ZIP.",
           "evidence": [
             "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson"
           ],
-          "sources": []
+          "sources": [
+            {
+              "inventory_id": "dodge:mngac_public_parcels:1",
+              "name": "MnGeo Plan Parcels Open",
+              "authority": "statewide",
+              "dataset_type": "Statewide parcel compilation",
+              "layer_id": null,
+              "approved_public_links": [
+                {
+                  "label": "Official parcel source",
+                  "href": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson"
+                }
+              ],
+              "review_date": "2026-12-07",
+              "monitoring_decision": "not-assessed",
+              "evidence": [
+                "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson"
+              ],
+              "monitored_source_id": "mn-state-parcels"
+            }
+          ]
         },
         "mngeo_public_repository": {
           "review_status": "blocked",
@@ -5873,17 +5913,17 @@
     },
     {
       "county": "Freeborn",
-      "review_date": "2026-10-05",
+      "review_date": "2026-12-07",
       "research_complete": true,
       "official_county_url": "https://www.freeborncountymn.gov/",
       "parcel_page_url": "https://www.freeborncountymn.gov/126/Assessor",
       "download_or_service_url": null,
       "viewer_url": "https://beacon.schneidercorp.com/Application.aspx?AppID=333&LayerID=3791&PageTypeID=1&PageID=2405",
-      "fee_policy_url": null,
-      "parcel_dataset_fee": null,
-      "fee_product": null,
-      "evidence_note": "Official assessor, IT, fee-schedule, data-practices and recorder sources were reviewed. Beacon provides public parcel/property lookup, but no county-direct parcel dataset download or machine-readable parcel service was verified, and the reviewed current fee sources did not establish a parcel-dataset charge.",
-      "source_authority": "county-authorized-provider",
+      "fee_policy_url": "https://mn-freeborncounty.civicplus.com/DocumentCenter/View/10065/2026-Fee-Schedule#page=4",
+      "parcel_dataset_fee": "$100",
+      "fee_product": "Basic GIS bundle: parcel boundaries and road centerlines (2026 schedule)",
+      "evidence_note": "Official 2026 schedule effective January 1 (adopted December 16, 2025) lists Basic GIS shapefile bundle $100, Enhanced $500 and IT bundle $1,500. Tax and assessment spreadsheet (CDOWNO) $500 is a separate product; GIS layers $50/hour and custom layers $100/hour. Indexed assessor fee table reconfirmed December 7; page image not retrieved. Standard parcel GIS acquisition by paid request; no free native distribution route established. Waiver and recurring acquisition terms remain unresolved.",
+      "source_authority": "county",
       "usable_direct_machine_readable_source": false,
       "monitoring": {
         "decision": "not-appropriate",
@@ -5938,6 +5978,11 @@
           "url": "https://www.arcgis.com/sharing/rest/search?f=json&q=%28parcels+OR+parcel%29+AND+orgid%3A9OIuDHbyhmH91RfZ&num=100",
           "authority": "statewide",
           "finding": "Checked2026-10-06. Read all87 returned official state-organization parcel-search metadata records (orgId9OIuDHbyhmH91RfZ). No distinct parcel dataset for Freeborn was established; Aitkin/Itasca/Lake/Wabasha and metro/regional/statewide datasets are separate. Organization-scoped catalog and service directory are bounded inventories, not proof of repository-wide absence."
+        },
+        {
+          "url": "https://mn-freeborncounty.civicplus.com/DocumentCenter/View/10065/2026-Fee-Schedule#page=4",
+          "authority": "county",
+          "finding": "Official 2026 schedule effective January 1 (adopted December 16, 2025) lists Basic GIS shapefile bundle $100, Enhanced $500 and IT bundle $1,500. Tax and assessment spreadsheet (CDOWNO) $500 is a separate product; GIS layers $50/hour and custom layers $100/hour. Indexed assessor fee table reconfirmed December 7; page image not retrieved. Standard parcel GIS acquisition by paid request; no free native distribution route established. Waiver and recurring acquisition terms remain unresolved."
         }
       ],
       "review_log": {
@@ -5971,9 +6016,11 @@
           "urls": []
         },
         "fee_schedule": {
-          "status": "not-found",
-          "note": "No official fee evidence establishing a required parcel-dataset charge was verified.",
-          "urls": []
+          "status": "reviewed",
+          "note": "Official 2026 schedule effective January 1 (adopted December 16, 2025) lists Basic GIS shapefile bundle $100, Enhanced $500 and IT bundle $1,500. Tax and assessment spreadsheet (CDOWNO) $500 is a separate product; GIS layers $50/hour and custom layers $100/hour. Indexed assessor fee table reconfirmed December 7; page image not retrieved. Standard parcel GIS acquisition by paid request; no free native distribution route established. Waiver and recurring acquisition terms remain unresolved.",
+          "urls": [
+            "https://mn-freeborncounty.civicplus.com/DocumentCenter/View/10065/2026-Fee-Schedule#page=4"
+          ]
         },
         "request_forms": {
           "status": "not-found",
@@ -6000,14 +6047,14 @@
           ]
         }
       },
-      "county_direct_classification": "parcel-viewer-only",
+      "county_direct_classification": "fee-based-parcel-data",
       "statewide_open_coverage": {
         "available": false,
         "source": "MnGeo Plan Parcels Open",
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.",
+      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.\n2026-12-07 research reconciliation: Retain existing no-automation decision. Historical REST is not a current free acquisition route. Verify policy instruments, discretionary waivers, request correspondence and any separate tax-file offer before publication acceptance.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -8094,17 +8141,17 @@
     },
     {
       "county": "Kanabec",
-      "review_date": "2026-10-05",
+      "review_date": "2026-12-07",
       "research_complete": true,
       "official_county_url": "https://www.kanabeccounty.org/",
       "parcel_page_url": "https://www.kanabeccounty.org/departments/gis.php",
       "download_or_service_url": null,
       "viewer_url": "https://beacon.schneidercorp.com/",
-      "fee_policy_url": null,
-      "parcel_dataset_fee": null,
-      "fee_product": null,
-      "evidence_note": "The county GIS page and authorized parcel viewer were reviewed, along with the Schneider GIS service footprint. A parcel-capable provider service is publicly reachable, but the official county material located does not establish that endpoint as a free parcel dataset distribution channel. The conservative classification is Parcel viewer only.",
-      "source_authority": "county-authorized-provider",
+      "fee_policy_url": "https://cms5.revize.com/revize/kanabeccounty/document_center/Departments/Coordinator/Board%20Packets/2020/February%2018%2C%202020.pdf#page=49",
+      "parcel_dataset_fee": "$0.05 per feature (2020 schedule)",
+      "fee_product": "Requested digital GIS feature layers (2020 adopted schedule; confirm current rate)",
+      "evidence_note": "February 18, 2020 Board-adopted GIS policy and schedule price feature layers at $0.05 per feature, advanced parcel tax records separately at $0.03 per record, and customized GIS work at $50/hour. Fee schedule is historical, not a current quote. No free county-native parcel distribution route established. Signed agreement and restrictions on third-party disclosure require separate assessment.",
+      "source_authority": "county",
       "usable_direct_machine_readable_source": false,
       "monitoring": {
         "decision": "not-appropriate",
@@ -8159,6 +8206,21 @@
           "url": "https://www.arcgis.com/sharing/rest/search?f=json&q=%28parcels+OR+parcel%29+AND+orgid%3A9OIuDHbyhmH91RfZ&num=100",
           "authority": "statewide",
           "finding": "Checked2026-10-06. Read all87 returned official state-organization parcel-search metadata records (orgId9OIuDHbyhmH91RfZ). No distinct parcel dataset for Kanabec was established; Aitkin/Itasca/Lake/Wabasha and metro/regional/statewide datasets are separate. Organization-scoped catalog and service directory are bounded inventories, not proof of repository-wide absence."
+        },
+        {
+          "url": "https://cms5.revize.com/revize/kanabeccounty/document_center/Departments/Coordinator/Board%20Packets/2020/February%2018%2C%202020.pdf#page=49",
+          "authority": "county",
+          "finding": "February 18, 2020 Board-adopted GIS policy and schedule price feature layers at $0.05 per feature, advanced parcel tax records separately at $0.03 per record, and customized GIS work at $50/hour. Fee schedule is historical, not a current quote. No free county-native parcel distribution route established. Signed agreement and restrictions on third-party disclosure require separate assessment."
+        },
+        {
+          "url": "https://cms5.revize.com/revize/kanabeccounty/document_center/Departments/Coordinator/Minutes/2020/February%2018.pdf#page=8",
+          "authority": "county",
+          "finding": "Board Resolution 14, February 18, 2020, unanimously adopted GIS data sharing policy and fee schedule."
+        },
+        {
+          "url": "https://cms5.revize.com/revize/kanabeccounty/document_center/Departments/GIS/GIS%20POLICY.pdf",
+          "authority": "county",
+          "finding": "Previously reviewed GIS policy and agreement; verify current text and amendments before interpreting reuse restrictions."
         }
       ],
       "review_log": {
@@ -8187,14 +8249,19 @@
           "urls": []
         },
         "data_policy": {
-          "status": "not-found",
-          "note": "No additional parcel-specific data policy changed the access classification.",
-          "urls": []
+          "status": "reviewed",
+          "note": "Historical GIS policy identified; current policy and any conflicting general data practices provisions require follow-up.",
+          "urls": [
+            "https://cms5.revize.com/revize/kanabeccounty/document_center/Departments/GIS/GIS%20POLICY.pdf",
+            "https://cms5.revize.com/revize/kanabeccounty/document_center/Departments/Coordinator/Minutes/2020/February%2018.pdf#page=8"
+          ]
         },
         "fee_schedule": {
-          "status": "not-found",
-          "note": "No official fee evidence establishing a required parcel-dataset charge was verified.",
-          "urls": []
+          "status": "reviewed",
+          "note": "February 18, 2020 Board-adopted GIS policy and schedule price feature layers at $0.05 per feature, advanced parcel tax records separately at $0.03 per record, and customized GIS work at $50/hour. Fee schedule is historical, not a current quote. No free county-native parcel distribution route established. Signed agreement and restrictions on third-party disclosure require separate assessment.",
+          "urls": [
+            "https://cms5.revize.com/revize/kanabeccounty/document_center/Departments/Coordinator/Board%20Packets/2020/February%2018%2C%202020.pdf#page=49"
+          ]
         },
         "request_forms": {
           "status": "not-found",
@@ -8202,9 +8269,11 @@
           "urls": []
         },
         "resolutions_ordinances": {
-          "status": "not-found",
-          "note": "No resolution/ordinance located that changed the parcel-access conclusion.",
-          "urls": []
+          "status": "reviewed",
+          "note": "Resolution 14 adopts policy and fee schedule.",
+          "urls": [
+            "https://cms5.revize.com/revize/kanabeccounty/document_center/Departments/Coordinator/Minutes/2020/February%2018.pdf#page=8"
+          ]
         },
         "authorized_portals": {
           "status": "reviewed",
@@ -8221,14 +8290,14 @@
           ]
         }
       },
-      "county_direct_classification": "parcel-viewer-only",
+      "county_direct_classification": "fee-based-parcel-data",
       "statewide_open_coverage": {
         "available": false,
         "source": "MnGeo Plan Parcels Open",
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.",
+      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.\n2026-12-07 research reconciliation: Provider WFS/REST reachability does not establish free access. No change to existing monitoring safeguards. Do not publish a countywide acquisition estimate as a quote; count basis, tax records, setup and current applicability require confirmation.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -9528,7 +9597,7 @@
     },
     {
       "county": "Lake of the Woods",
-      "review_date": "2026-10-05",
+      "review_date": "2026-12-07",
       "research_complete": true,
       "official_county_url": "https://lotwcounty.gov/",
       "parcel_page_url": "https://lotwcounty.gov/mis-gis/",
@@ -9598,6 +9667,11 @@
           "url": "https://www.arcgis.com/sharing/rest/search?f=json&q=%28parcels+OR+parcel%29+AND+orgid%3A9OIuDHbyhmH91RfZ&num=100",
           "authority": "statewide",
           "finding": "Checked2026-10-06. Read all87 returned official state-organization parcel-search metadata records (orgId9OIuDHbyhmH91RfZ). No distinct parcel dataset for Lake of the Woods was established; Aitkin/Itasca/Lake/Wabasha and metro/regional/statewide datasets are separate. Organization-scoped catalog and service directory are bounded inventories, not proof of repository-wide absence."
+        },
+        {
+          "url": "https://www.co.lake-of-the-woods.mn.us/september-9-2025-2/",
+          "authority": "county",
+          "finding": "September 9, 2025 proceedings: unanimous Resolution 2025-09-02 authorizes free standard public GIS downloads under disclaimer and permits charges for other forms or special requests. Beacon Essentials is a county operating contract, not a dataset price."
         }
       ],
       "review_log": {
@@ -9644,9 +9718,9 @@
         },
         "resolutions_ordinances": {
           "status": "reviewed",
-          "note": "County Board Free and Open Data resolution reviewed.",
+          "note": "Resolution 2025-09-02 adopted September 9, 2025; native publication implementation remains unresolved.",
           "urls": [
-            "https://lotwcounty.gov/september-9-2025-2/"
+            "https://www.co.lake-of-the-woods.mn.us/september-9-2025-2/"
           ]
         },
         "authorized_portals": {
@@ -9671,7 +9745,7 @@
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.",
+      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.\n2026-12-07 research reconciliation: Retain viewer-only verified native route and distinct statewide free access. Do not assume adopted policy establishes a currently working download. Historic county host failure and current direct acquisition remain open.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -12311,8 +12385,8 @@
     },
     {
       "county": "Murray",
-      "review_date": "2026-10-05",
-      "research_complete": true,
+      "review_date": "2026-12-07",
+      "research_complete": false,
       "official_county_url": "https://www.murraycountymn.com/",
       "parcel_page_url": "https://www.murraycountymn.com/contact/index.php",
       "download_or_service_url": null,
@@ -12320,7 +12394,7 @@
       "fee_policy_url": null,
       "parcel_dataset_fee": null,
       "fee_product": null,
-      "evidence_note": "Murray County's official site links parcel/property tax search and Beacon mapping. The county maps, department, fee and data-request material reviewed did not establish a downloadable or machine-readable parcel dataset outside the human-facing property systems.",
+      "evidence_note": "Historic parcel shapefile pricing proposal identified; present county-native acquisition route and price unresolved. Free MnGeo statewide access remains verified in existing registry. Do not equate viewer access with free machine-readable acquisition.",
       "source_authority": "county-authorized-provider",
       "usable_direct_machine_readable_source": false,
       "monitoring": {
@@ -12376,6 +12450,11 @@
           "url": "https://www.arcgis.com/sharing/rest/search?f=json&q=%28parcels+OR+parcel%29+AND+orgid%3A9OIuDHbyhmH91RfZ&num=100",
           "authority": "statewide",
           "finding": "Checked2026-10-06. Read all87 returned official state-organization parcel-search metadata records (orgId9OIuDHbyhmH91RfZ). No distinct parcel dataset for Murray was established; Aitkin/Itasca/Lake/Wabasha and metro/regional/statewide datasets are separate. Organization-scoped catalog and service directory are bounded inventories, not proof of repository-wide absence."
+        },
+        {
+          "url": "https://cms9files.revize.com/murraycounty/12-20-2022%20Board%20Packet.pdf#page=10",
+          "authority": "county",
+          "finding": "December 20, 2022 Board packet contains proposed 2023 GIS rates: parcel shapefile $300, road/address shapefile $250 each. Indexed historical draft, adoption and current applicability unverified."
         }
       ],
       "review_log": {
@@ -12409,9 +12488,11 @@
           "urls": []
         },
         "fee_schedule": {
-          "status": "not-found",
-          "note": "No official fee evidence establishing a required parcel-dataset charge was verified.",
-          "urls": []
+          "status": "blocked",
+          "note": "Historical proposed GIS rates identified; current adopted schedule unverified.",
+          "urls": [
+            "https://cms9files.revize.com/murraycounty/12-20-2022%20Board%20Packet.pdf#page=10"
+          ]
         },
         "request_forms": {
           "status": "not-found",
@@ -12438,14 +12519,14 @@
           ]
         }
       },
-      "county_direct_classification": "parcel-viewer-only",
+      "county_direct_classification": null,
       "statewide_open_coverage": {
         "available": true,
         "source": "MnGeo Plan Parcels Open",
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.",
+      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.\n2026-12-07 research reconciliation: Current paid native route requires adopted schedule. Expanded review methodology agreed; exact MU-01?MU-30 owner acceptance not recovered. Evidence correction only; no approval closure or monitoring change.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -12903,7 +12984,7 @@
     },
     {
       "county": "Norman",
-      "review_date": "2026-10-05",
+      "review_date": "2026-12-07",
       "research_complete": true,
       "official_county_url": "https://www.normanmn.gov/",
       "parcel_page_url": "https://www.normanmn.gov/departments/assessor/index.php",
@@ -12968,6 +13049,11 @@
           "url": "https://www.arcgis.com/sharing/rest/search?f=json&q=%28parcels+OR+parcel%29+AND+orgid%3A9OIuDHbyhmH91RfZ&num=100",
           "authority": "statewide",
           "finding": "Checked2026-10-06. Read all87 returned official state-organization parcel-search metadata records (orgId9OIuDHbyhmH91RfZ). No distinct parcel dataset for Norman was established; Aitkin/Itasca/Lake/Wabasha and metro/regional/statewide datasets are separate. Organization-scoped catalog and service directory are bounded inventories, not proof of repository-wide absence."
+        },
+        {
+          "url": "https://cms8.revize.com/revize/normancounty/Documents%20Center/Department/Auditor-Treasurer/Approved%202026%20Fee%20Schedule.pdf",
+          "authority": "county",
+          "finding": "2026 fee schedule adopted February 3, 2026, Resolution CR 02-03-2026-06, effective February 4; county map and plat book fees are not parcel dataset fees. Prior review visually verified schedule; verify GIS-specific terms."
         }
       ],
       "review_log": {
@@ -13005,9 +13091,11 @@
           "urls": []
         },
         "fee_schedule": {
-          "status": "not-found",
-          "note": "No official fee evidence establishing a required parcel-dataset charge was verified.",
-          "urls": []
+          "status": "reviewed",
+          "note": "Map and plat-book charges are separate products; GIS-specific terms remain subject to review.",
+          "urls": [
+            "https://cms8.revize.com/revize/normancounty/Documents%20Center/Department/Auditor-Treasurer/Approved%202026%20Fee%20Schedule.pdf"
+          ]
         },
         "request_forms": {
           "status": "not-found",
@@ -13041,7 +13129,7 @@
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.",
+      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.\n2026-12-07 research reconciliation: Retain existing free classification; separate legacy Pennington shared host from current county-native and ArcGIS Online products. No source reassignment or monitoring change; preserve owner versus taxpayer distinction.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -13132,7 +13220,7 @@
     },
     {
       "county": "Olmsted",
-      "review_date": "2026-10-06",
+      "review_date": "2026-12-07",
       "research_complete": true,
       "official_county_url": "https://www.olmstedcounty.gov/",
       "parcel_page_url": "https://webapp.co.olmsted.mn.us/shoppingcart/site/Planning/GIS/DataCatalog/categories.aspx?CTypeid=4",
@@ -13196,6 +13284,16 @@
           "url": "https://public.gis.olmstedcounty.gov/arcgis/rest/services/AGOL_Open_Data/Parcels/MapServer/2",
           "authority": "county-authorized-provider",
           "finding": "Current exact layer metadata returned HTTP 403; availability remains unknown and denial was not bypassed. Cached official REST layer page identifies Parcels and esriGeometryPolygon; this is dated cached evidence, not current metadata success."
+        },
+        {
+          "url": "https://metrogis.org/projects/free-plus-open-data/",
+          "authority": "statewide",
+          "finding": "MetroGIS confirms county open-data resolution adoption November 5, 2019 (Resolution 19-248 in county catalog)."
+        },
+        {
+          "url": "https://www.olmstedcounty.gov/",
+          "authority": "county",
+          "finding": "October 30, 2026 scoped county correspondence preferred direct REST for ClearParcel Minnesota and identified expected address/road schema changes in early 2027. Not blanket Watchtower monitoring authorization."
         }
       ],
       "review_log": {
@@ -13259,8 +13357,9 @@
         },
         "resolutions_ordinances": {
           "status": "reviewed",
-          "note": "Olmsted Data Catalog publishes adopted Resolution 19-248; MetroGIS confirms adopted regional county open-data policies.",
+          "note": "Resolution 19-248 and November 5, 2019 adoption documented; retain catalog disclaimer.",
           "urls": [
+            "https://metrogis.org/projects/free-plus-open-data/",
             "https://webapp.co.olmsted.mn.us/shoppingcart/site/Planning/GIS/DataCatalog/categories.aspx?CTypeid=4"
           ]
         },
@@ -13289,7 +13388,7 @@
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "Official GIS page delegates GIS Services Data Catalog. Catalog lists countywide Parcel Boundaries and states Resolution 19-248 permits public geospatial downloads at no cost subject to accepting the GIS Data Disclaimer. Terms read: as-is, no warranty, responsibility for derivative products and liability disclaimer. Agreement gate was not accepted and no archive was retrieved. Addressing, mailing-list and subscriber-map fees do not establish a parcel dataset charge. Current direct REST metadata returned HTTP 403; no denial bypass.",
+      "comments": "Official GIS page delegates GIS Services Data Catalog. Catalog lists countywide Parcel Boundaries and states Resolution 19-248 permits public geospatial downloads at no cost subject to accepting the GIS Data Disclaimer. Terms read: as-is, no warranty, responsibility for derivative products and liability disclaimer. Agreement gate was not accepted and no archive was retrieved. Addressing, mailing-list and subscriber-map fees do not establish a parcel dataset charge. Current direct REST metadata returned HTTP 403; no denial bypass.\n2026-12-07 research reconciliation: Record planned early-2027 address/road schema change. No blanket daytime restriction inferred from county policy. Preserve existing access safeguards, agreement scope and historical HTTP 403; do not bypass or change polling. Composite parcel product and statewide counts require separate identities.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -13863,8 +13962,8 @@
     },
     {
       "county": "Pine",
-      "review_date": "2026-10-05",
-      "research_complete": true,
+      "review_date": "2026-12-07",
+      "research_complete": false,
       "official_county_url": "https://www.pinecountymn.gov/",
       "parcel_page_url": "https://www.pinecountymn.gov/departments/public_works/surveying.php",
       "download_or_service_url": null,
@@ -13872,7 +13971,7 @@
       "fee_policy_url": null,
       "parcel_dataset_fee": null,
       "fee_product": null,
-      "evidence_note": "Pine County provides a GIS and Assessment Viewer/property-search site, but its official disclaimer expressly prohibits applications designed to mine, gather or extract data. Recorder/LandShark fees concern recorded documents and are excluded. No separate parcel dataset download, authorized API, or parcel-dataset fee was verified.",
+      "evidence_note": "Official historical GIS request pricing documented; present county-native parcel dataset acquisition route and exact fee unresolved. Viewer extraction prohibition remains in effect. MnGeo road associations do not establish public road participation or countywide coverage.",
       "source_authority": "county",
       "usable_direct_machine_readable_source": false,
       "monitoring": {
@@ -13928,6 +14027,11 @@
           "url": "https://www.arcgis.com/sharing/rest/search?f=json&q=%28parcels+OR+parcel%29+AND+orgid%3A9OIuDHbyhmH91RfZ&num=100",
           "authority": "statewide",
           "finding": "Checked2026-10-06. Read all87 returned official state-organization parcel-search metadata records (orgId9OIuDHbyhmH91RfZ). No distinct parcel dataset for Pine was established; Aitkin/Itasca/Lake/Wabasha and metro/regional/statewide datasets are separate. Organization-scoped catalog and service directory are bounded inventories, not proof of repository-wide absence."
+        },
+        {
+          "url": "https://cms7files.revize.com/pinecountymn/document_center/Departments/Auditor/Fee%20Schedule.pdf",
+          "authority": "county",
+          "finding": "Approved January 16, 2024 fee schedule: GIS requests $50 setup plus $0.03 per element; CAMA $10 setup plus $0.03 per parcel; both plus sales tax. Countywide name/address/legal listing $500; with tax/value $750 plus tax. GIS element definition and current rate not verified."
         }
       ],
       "review_log": {
@@ -13963,9 +14067,11 @@
           ]
         },
         "fee_schedule": {
-          "status": "not-found",
-          "note": "No official fee evidence establishing a required parcel-dataset charge was verified.",
-          "urls": []
+          "status": "blocked",
+          "note": "2024 schedule visually verified December 7; current rates and parcel-specific scope require confirmation.",
+          "urls": [
+            "https://cms7files.revize.com/pinecountymn/document_center/Departments/Auditor/Fee%20Schedule.pdf"
+          ]
         },
         "request_forms": {
           "status": "not-found",
@@ -13992,14 +14098,14 @@
           ]
         }
       },
-      "county_direct_classification": "parcel-viewer-only",
+      "county_direct_classification": null,
       "statewide_open_coverage": {
         "available": false,
         "source": "MnGeo Plan Parcels Open",
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.",
+      "comments": "Inventory checked 2026-10-06 with bounded official landing/metadata reads. Distinct state repository review remains unresolved; see category findings. Historical county-direct evidence remains dated. No discovery activates monitoring.\n2026-12-07 research reconciliation: Retain existing monitoring safeguard; PI-20 is separate draft implementation. Do not represent generic per-element fee as confirmed per-parcel geometry fee.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -14870,7 +14976,7 @@
     },
     {
       "county": "Ramsey",
-      "review_date": "2026-10-06",
+      "review_date": "2026-12-07",
       "research_complete": true,
       "official_county_url": "https://www.ramseycountymn.gov/",
       "parcel_page_url": "https://data-ramseygis.opendata.arcgis.com/datasets/RamseyGIS::attributed-parcels/about",
@@ -14944,6 +15050,16 @@
           "url": "https://arcgis.metc.state.mn.us/data1/rest/services/parcels/Parcels/FeatureServer?f=pjson",
           "authority": "statewide",
           "finding": "Official Commons Metropolitan 7-County Parcel Polygons item explicitly distributes individual county polygon sublayers free without fee or license, public domain under Chapter13. Already-reviewed service metadata and rendered About identify Ramsey County Parcels layer 4, esriGeometryPolygon. This distinct county repository resource qualifies independently of native county provenance and statewide inclusion. Native county source identities and regional counts/dates remain separate."
+        },
+        {
+          "url": "https://stpaul.granicus.com/MetaViewer.php?clip_id=2603&meta_id=223932&view_id=28#page=3",
+          "authority": "county",
+          "finding": "February 11, 2014 Board proceedings, Resolution 2014-051, unanimous adoption of no-fee standard public GIS distribution; customized services can be charged. Prior visually verified proceedings."
+        },
+        {
+          "url": "https://metrogis.org/projects/free-plus-open-data/",
+          "authority": "statewide",
+          "finding": "MetroGIS confirms February 11, 2014 Ramsey adoption."
         }
       ],
       "review_log": {
@@ -15007,9 +15123,10 @@
         },
         "resolutions_ordinances": {
           "status": "reviewed",
-          "note": "Olmsted Data Catalog publishes adopted Resolution 19-248; MetroGIS confirms adopted regional county open-data policies.",
+          "note": "Ramsey Resolution 2014-051; not Olmsted Resolution 19-248.",
           "urls": [
-            "https://metrogis.org/how-do-i-get/parcel-data/"
+            "https://stpaul.granicus.com/MetaViewer.php?clip_id=2603&meta_id=223932&view_id=28#page=3",
+            "https://metrogis.org/projects/free-plus-open-data/"
           ]
         },
         "authorized_portals": {
@@ -15037,7 +15154,7 @@
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "Official MnGeo source table links Ramsey Data to Attributed Parcels; rendered About advertises Download and current public county item 3115ff609037465796604556843420be identifies Cadastral/CAD_AttributedParcelPoly_ViewOnly/FeatureServer/0. Item describes parcel polygons, including common areas without official PIN/attributes. Item terms say no restrictions, check sources/currentness and acknowledgment appreciated. MetroGIS confirms county-native geospatial publication without fee/licensure. Current exact REST metadata returned HTTP 403; old OpenData endpoint also returned 403, neither was bypassed. Advertised download identity may retain its vetted historical observation; this is not current REST success.",
+      "comments": "Official MnGeo source table links Ramsey Data to Attributed Parcels; rendered About advertises Download and current public county item 3115ff609037465796604556843420be identifies Cadastral/CAD_AttributedParcelPoly_ViewOnly/FeatureServer/0. Item describes parcel polygons, including common areas without official PIN/attributes. Item terms say no restrictions, check sources/currentness and acknowledgment appreciated. MetroGIS confirms county-native geospatial publication without fee/licensure. Current exact REST metadata returned HTTP 403; old OpenData endpoint also returned 403, neither was bypassed. Advertised download identity may retain its vetted historical observation; this is not current REST success.\n2026-12-07 research reconciliation: Preserve county attributed polygon, attributed point, tax polygon and MetroGIS regional products as distinct. Exact six county-direct service identities and original dates require recovery before inventory joins; prior HTTP 403 remains a historical observation.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -15838,7 +15955,7 @@
     },
     {
       "county": "Rice",
-      "review_date": "2026-10-06",
+      "review_date": "2026-12-07",
       "research_complete": false,
       "official_county_url": "https://www.ricecountymn.gov/",
       "parcel_page_url": "https://gis.data.mn.gov/maps/d79e1a5432e44980877703f5371a1a70/about",
@@ -15847,7 +15964,7 @@
       "fee_policy_url": null,
       "parcel_dataset_fee": null,
       "fee_product": null,
-      "evidence_note": "Official county homepage reviewed. Maps page direct read returned HTTP 403; no bypass. Official MnGeo parcel source table explicitly delegates Rice Data to Commons; its old item afa65ff3628340d28a035d1347f981f3 is inaccessible. Rendered scoped Commons search resolves distinct county-owned public Tax Parcels item d79e1a5432e44980877703f5371a1a70. Exact county MapServer/1 metadata is accessible and identifies Tax Parcels, esriGeometryPolygon. Current About reports secure-service authorization needed and downloads unavailable, despite public item and accessible direct metadata. Item terms are as-is, no warranty and not for legal/engineering/surveying purposes. County download/product-policy scope remains unresolved; old discovered FGDB archive is not treated as current verified download. No archive or features retrieved.",
+      "evidence_note": "County directs users to Commons and separate data requests. Prior 2026 schedule lists electronic parcel files at $200/hour, $50 minimum. Direct metadata was accessible but current downloadable native product and permissions remain unresolved; free statewide MnGeo parcel availability remains independent.",
       "source_authority": "county-authorized-provider",
       "usable_direct_machine_readable_source": false,
       "monitoring": {
@@ -15902,6 +16019,11 @@
           "url": "https://gis.data.mn.gov/search?q=Rice%20parcels",
           "authority": "statewide",
           "finding": "Rendered scoped Commons catalog reviewed. Rice-specific current parcel product resolved."
+        },
+        {
+          "url": "https://www.ricecountymn.gov/DocumentCenter/View/259/2026-Rice-County-Fee-Schedule?bidId=",
+          "authority": "county",
+          "finding": "Fee schedule effective April 1, 2026 lists electronic parcel file requests $200/hour with $50 minimum (previous page review). Current document retrieval unavailable December 7. Request route is separate from published free data."
         }
       ],
       "review_log": {
@@ -15951,11 +16073,10 @@
           ]
         },
         "fee_schedule": {
-          "status": "blocked",
-          "note": "No charge for this public parcel product was established. County download/product-policy scope remains unresolved; do not publish a fee/free conclusion from reachability alone.",
+          "status": "reviewed",
+          "note": "Previously verified fee schedule; current retrieval unsuccessful. Electronic parcel file requests are hourly, not fixed bulk price.",
           "urls": [
-            "https://www.ricecountymn.gov/172/Maps",
-            "https://www.arcgis.com/sharing/rest/content/items/d79e1a5432e44980877703f5371a1a70?f=pjson"
+            "https://www.ricecountymn.gov/DocumentCenter/View/259/2026-Rice-County-Fee-Schedule?bidId="
           ]
         },
         "request_forms": {
@@ -15997,7 +16118,7 @@
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "Official county homepage reviewed. Maps page direct read returned HTTP 403; no bypass. Official MnGeo parcel source table explicitly delegates Rice Data to Commons; its old item afa65ff3628340d28a035d1347f981f3 is inaccessible. Rendered scoped Commons search resolves distinct county-owned public Tax Parcels item d79e1a5432e44980877703f5371a1a70. Exact county MapServer/1 metadata is accessible and identifies Tax Parcels, esriGeometryPolygon. Current About reports secure-service authorization needed and downloads unavailable, despite public item and accessible direct metadata. Item terms are as-is, no warranty and not for legal/engineering/surveying purposes. County download/product-policy scope remains unresolved; old discovered FGDB archive is not treated as current verified download. No archive or features retrieved.",
+      "comments": "Official county homepage reviewed. Maps page direct read returned HTTP 403; no bypass. Official MnGeo parcel source table explicitly delegates Rice Data to Commons; its old item afa65ff3628340d28a035d1347f981f3 is inaccessible. Rendered scoped Commons search resolves distinct county-owned public Tax Parcels item d79e1a5432e44980877703f5371a1a70. Exact county MapServer/1 metadata is accessible and identifies Tax Parcels, esriGeometryPolygon. Current About reports secure-service authorization needed and downloads unavailable, despite public item and accessible direct metadata. Item terms are as-is, no warranty and not for legal/engineering/surveying purposes. County download/product-policy scope remains unresolved; old discovered FGDB archive is not treated as current verified download. No archive or features retrieved.\n2026-12-07 research reconciliation: Do not force a current county-native fee or free classification until actual download and request routes are reconciled. Maintain outstanding R1-R20 requirements and original correspondence recovery.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -17587,7 +17708,7 @@
     },
     {
       "county": "Stearns",
-      "review_date": "2026-10-06",
+      "review_date": "2026-12-07",
       "research_complete": true,
       "official_county_url": "https://www.stearnscountymn.gov",
       "parcel_page_url": "https://stearns-county-gis-stearns.hub.arcgis.com/",
@@ -17631,6 +17752,16 @@
           "url": "https://gis.co.stearns.mn.us/gisdata/parcels.zip",
           "authority": "county",
           "finding": "Official Hub advertises parcel compressed ZIP; bounded HEAD 200 ZIP type only, no body read."
+        },
+        {
+          "url": "https://www.stearnscountymn.gov/property-services",
+          "authority": "county",
+          "finding": "County Property Services states GIS data is distributed free without a license agreement."
+        },
+        {
+          "url": "https://gis.co.stearns.mn.us/_Data_Directory/stearns.html",
+          "authority": "county",
+          "finding": "Deprecated county application directory lists separate Parcels.zip and Parcels_Owner.zip plus roads, MCD and zoning downloads. Current successful transfers and archive contents not verified."
         }
       ],
       "review_log": {
@@ -17712,7 +17843,7 @@
         "source_url": "https://www.arcgis.com/sharing/rest/content/items/69148d3959194a05a23964cc60f6517b?f=pjson",
         "verified_date": "2026-10-06"
       },
-      "comments": "MnGeo-authorized county GIS Hub explicitly lists Parcels for download as a compressed ZIP and states GIS layers are free without a license agreement. Read as-is/no-warranty disclaimer. Bounded archive HEAD returned 200 with ZIP content type; no response body retrieved and archive interior format not inferred. Imagery, LiDAR and Beacon subscription fees concern separate products. No authoritative parcel REST layer established from reviewed county distribution page; viewer backend discovery is not authorization.",
+      "comments": "MnGeo-authorized county GIS Hub explicitly lists Parcels for download as a compressed ZIP and states GIS layers are free without a license agreement. Read as-is/no-warranty disclaimer. Bounded archive HEAD returned 200 with ZIP content type; no response body retrieved and archive interior format not inferred. Imagery, LiDAR and Beacon subscription fees concern separate products. No authoritative parcel REST layer established from reviewed county distribution page; viewer backend discovery is not authorization.\n2026-12-07 research reconciliation: Retain free classification; owner-attributed and standard parcel products distinct. Legacy directory explicitly deprecated; confirm replacement site and exact product links before representing download availability or monitoring. Supplemental county-direct REST identities and attribute counts require exact source receipts.",
       "source_inventory": {
         "mngac_public_parcels": {
           "review_status": "reviewed",
@@ -17770,11 +17901,13 @@
         "county_download": {
           "review_status": "reviewed",
           "availability": "yes",
-          "review_date": "2026-10-06",
-          "finding": "MnGeo-authorized county GIS Hub explicitly lists Parcels for download as a compressed ZIP and states GIS layers are free without a license agreement. Read as-is/no-warranty disclaimer. Bounded archive HEAD returned 200 with ZIP content type; no response body retrieved and archive interior format not inferred. Imagery, LiDAR and Beacon subscription fees concern separate products. No authoritative parcel REST layer established from reviewed county distribution page; viewer backend discovery is not authorization.",
+          "review_date": "2026-12-07",
+          "finding": "MnGeo-authorized county GIS Hub explicitly lists Parcels for download as a compressed ZIP and states GIS layers are free without a license agreement. Read as-is/no-warranty disclaimer. Bounded archive HEAD returned 200 with ZIP content type; no response body retrieved and archive interior format not inferred. Imagery, LiDAR and Beacon subscription fees concern separate products. No authoritative parcel REST layer established from reviewed county distribution page; viewer backend discovery is not authorization. December 7: legacy directory identifies separate standard and owner-attributed parcel ZIP products; current archive transfer and internal currency remain unverified.",
           "evidence": [
             "https://stearns-county-gis-stearns.hub.arcgis.com/",
-            "https://gis.co.stearns.mn.us/gisdata/parcels.zip"
+            "https://gis.co.stearns.mn.us/gisdata/parcels.zip",
+            "https://www.stearnscountymn.gov/property-services",
+            "https://gis.co.stearns.mn.us/_Data_Directory/stearns.html"
           ],
           "sources": [
             {
