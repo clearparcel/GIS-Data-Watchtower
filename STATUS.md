@@ -1,5 +1,9 @@
 # Project status
 
+## December 7 application OpenSSL remediation candidate
+
+CI for county research PRs #304?#306 failed the enforcing application image scan. A separate security-only candidate explicitly refreshes Debian OpenSSL, libssl3t64 and openssl-provider-legacy and requires each installed version to be at least 3.5.10-1~deb13u1. See [security follow-up](docs/security-openssl-2026-12-07.md). Initial #308 application scan passed, but the attachment scanner reported three BusyBox findings; the follow-up requires busybox, busybox-binsh and ssl_client at least 1.37.0-r32. Exact-head image builds, both enforcing scans and release acceptance remain pending; no production change is claimed.
+
 ## December 6 county research update (development only)
 
 Initial research corrections and outstanding approval mapping are recorded in the [December 6 implementation ledger](docs/county-research-update-2026-12-06.md). Roseau remains open. No production release or monitoring configuration change is claimed. A separate PI-20 development candidate corrects either-side road attribution while preserving unique statewide statistics and labeling retained legacy observations. Live verification and release acceptance remain pending.
