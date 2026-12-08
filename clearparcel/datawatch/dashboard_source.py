@@ -8,6 +8,7 @@ from .dashboard_activity import change_events, compact_time, render_change_list
 from .data_freshness import HISTORY_LIMIT, data_freshness
 from .product import page_title
 from .watch import _safe_diagnostic
+from .parcel_name_metrics import normalized_direct_profiles
 
 RESULTS = {"ok": "Passed", "warn": "Needs attention", "error": "Failed", "unknown": "Unknown",
            "paused": "Paused", "awaiting-permission": "Awaiting permission"}
@@ -113,9 +114,9 @@ def render_source(config: dict, source_id: str) -> str:
                   ("Average vertices per shape", measurement(src.get("geometry_sample_avg_vertices"))), ("Most vertices in one shape", measurement(src.get("geometry_sample_max_vertices")))]
         body += '<details class="card technical" id="source-shape-sample"><summary>Sampled map shapes</summary><p>These measurements describe a bounded sample, not every shape.</p><dl class="definition-list">' + ''.join(f'<dt>{esc(k)}</dt><dd>{esc(v)}</dd>' for k, v in values) + '</dl></details>'
     if category == "Parcels":
-        profiles = src.get("completeness_profiles") or {}
-        labels = {"owner": "Records with an owner name", "site_address": "Records with a property address", "mailing_address": "Records with an owner mailing address"}
-        body += '<section class="card"><h2>Parcel information completeness</h2><dl class="definition-list">' + ''.join(f'<dt>{label}</dt><dd>{esc(measurement((profiles.get(key) or {}).get("complete_percent"), "%"))}</dd>' for key, label in labels.items()) + '</dl><p class="subtext">A populated value does not establish that the value is accurate.</p></section>'
+        profiles = normalized_direct_profiles(src.get("completeness_profiles"))
+        labels = {"owner": "Records with an owner-name candidate", "taxpayer": "Records with a taxpayer-name candidate", "site_address": "Records with a property address", "mailing_address": "Records with a mailing-address candidate"}
+        body += '<section class="card"><h2>Parcel information completeness</h2><dl class="definition-list">' + ''.join(f'<dt>{label}</dt><dd>{esc(measurement((profiles.get(key) or {}).get("complete_percent"), "%"))}</dd>' for key, label in labels.items()) + '</dl><p class="subtext">Candidate field names are not proof of legal ownership; a populated value does not establish accuracy.</p></section>'
     count_history = '<section class="card"><h3>Record-count history</h3>' + trend([x.get("feature_count") for x in hist], hist, label="Record count", unit="records") + '</section>' if record_card or any(type(x.get("feature_count")) in (int, float) for x in hist) else ''
     body += '<div class="grid">' + count_history + '<section class="card"><h3>Response-time history</h3>' + trend([x.get("elapsed_ms") / 1000 if type(x.get("elapsed_ms")) in (int, float) else None for x in hist], hist, label="Response time", unit="s") + '</section></div>'
     events = change_events(config, state, source_id, history=runs)

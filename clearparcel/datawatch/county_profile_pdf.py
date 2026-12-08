@@ -9,9 +9,9 @@ from pathlib import Path
 from urllib.parse import urlencode
 from xml.sax.saxutils import escape, quoteattr
 from .public_values import safe_public_url
-from .gac_standards import load_gac_standard
+from .gac_standards import load_gac_standard, road_attribution_basis
 
-_TEMPLATE_VERSION = 4
+_TEMPLATE_VERSION = 5
 _MAX_PDF_BYTES = 4 * 1024 * 1024
 
 
@@ -69,7 +69,9 @@ def _summary(snapshot):
         result['gac'][key] = {k: _number(county.get(k)) for k in ('record_count', 'field_count', 'scanned_field_count', 'mandatory_field_count', 'mandatory_fields_full', 'mandatory_population_percent', 'field_population_percent')}
         result['gac'][key].update({'present': sum(v is True for v in names) if names and all(type(v) is bool for v in names) else None,
             'gaps': sorted(gaps, key=lambda g: g['percent'])[:3], 'standard_url': spec['standard']['source_url'], 'version': spec['standard']['version'],
-            'observed': _plain(g.get('observed_at'), 40), 'retained': g.get('retained') is True})
+            'observed': _plain(g.get('observed_at'), 40), 'retained': g.get('retained') is True,
+            'road_attribution_basis': road_attribution_basis(g) if key == 'road' else None,
+            'road_open': (g.get('metadata') or {}).get('gac_open') if key == 'road' else None})
     return result
 
 
@@ -218,6 +220,8 @@ def _render(template, payload):
         if g['retained']: text('Earlier result kept', 443, top - 64, 7.5, '#8A5A00', True)
         def n(v): return f'{v:,}' if v is not None else 'Unknown'
         metrics = f"{n(g['record_count'])} records | {n(g['present'])}/{n(g['field_count'])} field names | {n(g['mandatory_fields_full'])}/{n(g['mandatory_field_count'])} mandatory fields full"
+        if key == 'road' and g['road_attribution_basis']:
+            metrics = metrics.replace(' records |', ' associated records |', 1)
         para(metrics, 60, top - 55, 372, 28, 8.5)
         c.setFillColor(HexColor(line)); c.roundRect(60, top - 84, 492, 4, 2, fill=1, stroke=0)
         if pct:
@@ -226,8 +230,11 @@ def _render(template, payload):
         para('Selected gaps: ' + gaps if gaps else 'No partial mandatory-field results available.' if pct is None else 'No partial mandatory-field results recorded.', 60, top - 96, 492, 26, 8.5, muted)
         scan = f"Population scan: {n(g['scanned_field_count'])} of {n(g['field_count'])} standard fields."
         scan += f" All-field population: {g['field_population_percent']:.2f}%." if g["field_population_percent"] is not None else " Unscanned fields are not scored."
+        if key == 'road' and g['road_attribution_basis']:
+            scan = (f"Scan: {n(g['scanned_field_count'])}/{n(g['field_count'])} fields. Road basis: {g['road_attribution_basis']}. "
+                    + 'Public opt-in: ' + ('Yes' if g['road_open'] is True else 'No' if g['road_open'] is False else 'Unknown') + '.')
         para(scan, 60, top - 124, 492, 18, 8, muted)
-    para('Population = the share of evaluated field values containing data. Full means populated for every record. Road/address observations are separate from access classifications.', 44, 112, 524, 34, 8.5, muted)
+    para('Population = share of evaluated field values containing data. Full means populated for every record. Road associations do not establish countywide coverage; road/address observations are separate from access classifications.', 44, 112, 524, 34, 8.5, muted)
     link('View all MN GAC field results online', data['url'], 44, 69)
     c.showPage(); c.save()
     result = output.getvalue()

@@ -87,6 +87,31 @@ class ParcelQualityPredicateTests(unittest.TestCase):
         self.assertEqual(result["completeness_profiles"]["parcel_id"]["status"], "unsupported")
         self.assertEqual(result["completeness_profiles"]["owner"]["missing"], 4)
 
+    def test_taxpayer_only_source_is_not_reported_as_owner(self):
+        metadata = layer("esriFieldTypeString")
+        metadata["fields"][-1]["name"] = "TAX_NAME"
+        provider = StrictNumericProvider(metadata)
+        result = run(provider)
+        self.assertNotIn("owner", result["completeness_profiles"])
+        self.assertEqual(result["completeness_profiles"]["taxpayer"]["field"], "TAX_NAME")
+        self.assertEqual(sum(w.startswith("TAX_NAME ") for w in provider.wheres), 1)
+
+    def test_both_name_fields_do_not_add_a_provider_query(self):
+        metadata = layer("esriFieldTypeString")
+        metadata["fields"].append({"name": "TAX_NAME", "type": "esriFieldTypeString"})
+        provider = StrictNumericProvider(metadata)
+        result = run(provider)
+        self.assertEqual(result["completeness_profiles"]["owner"]["field"], "OWNER_NAME")
+        self.assertNotIn("taxpayer", result["completeness_profiles"])
+        self.assertFalse(any(w.startswith("TAX_NAME ") for w in provider.wheres))
+
+    def test_owner_identifier_is_not_a_name_candidate(self):
+        metadata = layer("esriFieldTypeString")
+        metadata["fields"][-1]["name"] = "OWNER_ID"
+        result = run(StrictNumericProvider(metadata))
+        self.assertNotIn("owner", result["completeness_profiles"])
+        self.assertNotIn("taxpayer", result["completeness_profiles"])
+
     def test_rate_limit_on_id_query_still_stops_the_check(self):
         provider = StrictNumericProvider(layer("esriFieldTypeInteger"))
 

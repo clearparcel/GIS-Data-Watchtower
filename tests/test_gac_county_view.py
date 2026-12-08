@@ -57,6 +57,25 @@ class GACCountyViewTests(unittest.TestCase):
                 self.assertNotIn('>0.00%</td>', page)
                 self.assertIn('County field results', page)
 
+    def test_road_county_view_distinguishes_opt_in_and_attribution(self):
+        state, _, _ = county_state('road')
+        road = state['sources']['road']['gac_completeness']
+        road['county_metadata'] = {'Douglas': {'ng911_upload': True, 'gac_open': False}}
+        for marker in ('left-side-only (legacy)', 'either-side'):
+            road['road_attribution_basis'] = marker
+            road['counties']['Douglas'].update(left_association_count=18, right_association_count=5, both_association_count=3)
+            with patch('clearparcel.datawatch.dashboard._dashboard_state', return_value=state):
+                page = render_mngac({'_public_mode': True}, 'road', county='douglas')
+            self.assertIn('Public-data opt-in:</strong> No', page)
+            self.assertIn('NG911 contribution:</strong> Yes', page)
+            self.assertIn('Countywide coverage is not established', page)
+            self.assertIn('Associated road segments', page)
+            if marker == 'either-side':
+                self.assertIn('Left association: 18; right association: 5; both sides: 3', page)
+            else:
+                self.assertIn('Legacy road observation', page)
+                self.assertNotIn('Left association: 18;', page)
+
     def test_navigation_preserves_county_and_scope_across_standards(self):
         page = html.unescape(self.render('road', county='Douglas County'))
         for key in ('parcel', 'address', 'road'):

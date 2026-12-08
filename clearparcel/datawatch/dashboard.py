@@ -413,7 +413,7 @@ def _county_status(config: dict, county: dict, state: dict, *, profiles: dict | 
     permission = (profile.get("monitoring") or {}).get("permission")
     visible = []
     for src in matches:
-        if permission and CountyPermission.skip_reason(src, permission):
+        if permission and CountyPermission.skip_reason(src, permission, presentation=True):
             label, _note = CountyPermission.display(src, permission)
             visible.append({**src, "status": label, "_permission_blocked": True})
         else:

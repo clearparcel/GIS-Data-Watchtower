@@ -85,7 +85,7 @@ class ParcelAccessSchemaTests(unittest.TestCase):
         records = load_parcel_access()
         for name in ('Sherburne', 'St. Louis', 'Stearns', 'Steele', 'Stevens'):
             record = records[name]
-            self.assertEqual(record['review_date'], '2026-10-06')
+            self.assertGreaterEqual(record['review_date'], '2026-10-06')
             self.assertEqual(record['source_inventory']['mngac_public_parcels']['availability'], 'yes')
             self.assertEqual(record['source_inventory']['county_download']['availability'], 'yes')
             self.assertEqual(record['monitoring']['decision'],
@@ -128,9 +128,10 @@ class ParcelAccessSchemaTests(unittest.TestCase):
                 category = record['source_inventory'][key]
                 with self.subTest(county=record['county'], category=key):
                     self.assertNotEqual(category['review_status'], 'pending')
-                    self.assertEqual(category['review_date'],
-                                     '2026-11-05' if record['county'] == 'Washington' and key == 'county_arcgis_rest'
-                                     else '2026-10-06')
+                    # Reviews are independently dated and must not be pinned to the first audit.
+                    import datetime as dt
+                    self.assertEqual(dt.date.fromisoformat(category['review_date']).isoformat(), category['review_date'])
+                    self.assertGreaterEqual(category['review_date'], '2026-10-06')
                     self.assertTrue(category['evidence'])
                     self.assertTrue(set(category['evidence']) <= urls)
                     if category['review_status'] == 'blocked':
@@ -335,15 +336,53 @@ class ParcelAccessSchemaTests(unittest.TestCase):
             record = records[name]
             self.assertEqual(record["county_direct_classification"], "fee-based-parcel-data")
             self.assertFalse(record["usable_direct_machine_readable_source"])
-            self.assertTrue(record["download_or_service_url"])
+            if name == "Brown":
+                self.assertIsNone(record["download_or_service_url"])
+                self.assertEqual(record["monitoring"]["reply"], "declined")
+                self.assertEqual(record["source_inventory"]["county_arcgis_rest"]["sources"], [])
+            else:
+                self.assertTrue(record["download_or_service_url"])
             self.assertTrue(record["fee_policy_url"])
             self.assertTrue(record["parcel_dataset_fee"])
+
+    def test_december_second_batch_distinguishes_fees_policy_and_runtime(self):
+        records = load_parcel_access()
+        for name, expected in (('Freeborn', '$100'), ('Kanabec', '$0.05 per feature (2020 schedule)')):
+            r = records[name]
+            self.assertEqual(r['county_direct_classification'], 'fee-based-parcel-data')
+            self.assertEqual(r['parcel_dataset_fee'], expected)
+            self.assertFalse(r['usable_direct_machine_readable_source'])
+            self.assertEqual(r['monitoring']['decision'], 'not-appropriate')
+            self.assertTrue(any(e['authority'] == 'county' and e['url'] == r['fee_policy_url'] for e in r['evidence']))
+        for name in ('Aitkin', 'Big Stone', 'Rice', 'Murray', 'Pine', 'Roseau'):
+            self.assertFalse(records[name]['research_complete'])
+            self.assertIsNone(records[name]['county_direct_classification'])
+        self.assertIn('October 23', records['Aitkin']['evidence_note'])
+        self.assertEqual(records['Aitkin']['monitoring']['decision'], 'not-assessed')
+        self.assertIsNone(records['Aitkin']['monitoring'].get('scope'))
+        self.assertEqual(records['Stearns']['county_direct_classification'], 'free-parcel-data')
+        self.assertIn('Parcels_Owner.zip', ' '.join(e['finding'] for e in records['Stearns']['evidence']))
+        self.assertEqual(records['Lake of the Woods']['county_direct_classification'], 'parcel-viewer-only')
+        dodge = records['Dodge']
+        self.assertTrue(dodge['statewide_open_coverage']['available'])
+        self.assertEqual(dodge['statewide_open_coverage']['verified_date'], '2026-12-07')
+        self.assertEqual(dodge['source_inventory']['mngac_public_parcels']['sources'][0]['monitored_source_id'], 'mn-state-parcels')
+        self.assertEqual(dodge['source_inventory']['county_download']['availability'], 'yes')
+        self.assertEqual(dodge['monitoring']['decision'], 'candidate-low-frequency')
+        self.assertIn('2014-051', records['Ramsey']['review_log']['resolutions_ordinances']['note'])
+        self.assertIn('19-248', records['Olmsted']['review_log']['resolutions_ordinances']['note'])
+        self.assertIn('early 2027', ' '.join(e['finding'] for e in records['Olmsted']['evidence']))
+        self.assertIn('$200/hour', records['Rice']['evidence_note'])
+        self.assertIsNone(records['Pine']['parcel_dataset_fee'])
+        self.assertIsNone(records['Murray']['parcel_dataset_fee'])
 
     def test_direct_sources_and_fee_records_remain_distinct(self):
         records = load_parcel_access()
         direct = [r for r in records.values() if r["usable_direct_machine_readable_source"]]
         self.assertTrue(direct)
-        self.assertTrue(all(r["county_direct_classification"] == "free-parcel-data" for r in direct))
+        self.assertTrue(all(r["county_direct_classification"] == "free-parcel-data" for r in direct if r["research_complete"]))
+        self.assertEqual({r["county"] for r in direct if not r["research_complete"]}, {"Roseau"})
+        self.assertIsNone(records["Roseau"]["county_direct_classification"])
         self.assertTrue(all(r["monitoring"]["decision"] in {"candidate-low-frequency", "not-assessed", "hold-for-terms"} for r in direct))
         for record in direct:
             if record["monitoring"]["decision"] == "hold-for-terms":

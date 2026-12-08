@@ -83,13 +83,23 @@ county names. The county-code field remains schema-checked but is not part of
 the denominator grouping because code anomalies can split one named county
 into multiple ArcGIS statistics groups.
 
-Road centerlines contain left- and right-side county attribution. Watchtower
-groups by `CO_NAME_L`, normalized to the canonical Minnesota county names.
-This assigns each road segment to one county exactly once and avoids double
-counting statewide records. Out-of-jurisdiction names are excluded from the
-Minnesota county denominator and reported separately. Boundary-road side
-attribution is a deterministic reporting convention, not a claim that the road
-belongs exclusively to the left-side county.
+PI-20 (December 6, 2026 development candidate): road centerlines group by
+`CO_NAME_L,CO_NAME_R`. Each raw pair contributes its feature count and populated
+field counts once to each distinct recognized Minnesota county (normalize both
+names first). A same-county pair contributes once; a shared pair contributes to
+both counties, but only once to statewide unique record and populated-cell totals.
+Records without either recognized Minnesota county are excluded from that
+statewide denominator and reconciled separately against the layer count.
+County sums can exceed the statewide denominator. Side counts are associations,
+not geographic intersections or submitting-authority identifiers. Countywide
+coverage is not established, even for a county opted into open data. The current
+query budget and batch sizes are retained; truncated, duplicate, malformed or
+inconsistent pair groups fail closed rather than adding provider requests or
+publishing partial measurements. When the independent feature count is enabled,
+all pair groups must reconcile to it. A saved observation lacking the PI-20
+marker remains explicitly labeled left-side-only (legacy); do not reinterpret
+its statistics under the corrected methodology. Unknown explicit markers remain
+unknown. Existing state and history are not rewritten.
 
 ## Separate participation and availability facts
 
@@ -103,8 +113,11 @@ layer and keeps these facts separate:
   public statewide layer.
 
 A county can therefore be an NG911 participant without appearing in the public
-GAC layer. Watchtower reports that state as **NG911 participant / not opted into
-public GAC data**, not as 0% completeness.
+GAC layer. Road associations can also exist for a county with an explicit false
+open flag. Publish the metadata flags separately from associated segment counts
+and population scores; the associated subset does not establish public
+countywide coverage or the origin of those records. Unknown flags are distinct
+from explicit nonparticipation. Absence is not a 0% completeness score.
 
 ## Configuration
 

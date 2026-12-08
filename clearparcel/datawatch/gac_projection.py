@@ -5,6 +5,8 @@ observation. Never substitute statewide counts or percentages for county data.
 """
 from __future__ import annotations
 
+from .gac_standards import road_attribution_basis
+
 
 def county_field(values: dict | None, metadata: dict | None, *, observed: bool = True) -> dict:
     values = values if isinstance(values, dict) else {}
@@ -53,4 +55,5 @@ def project_gac(data: dict) -> dict:
                 for field in dict.fromkeys((*fields, *summaries))
             },
         }
-    return {**data, "counties": counties}
+    basis = road_attribution_basis(data)
+    return {**data, "counties": counties, **({"road_attribution_basis": basis, "road_countywide_coverage": "not-established"} if basis else {})}

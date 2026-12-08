@@ -53,9 +53,9 @@ _STANDARD_DEFAULTS = {
         "routine_population_scope": "mandatory",
         "routine_text_population_mode": "nonblank",
         "grouping_note": (
-            "Grouped by left-side county name (CO_NAME_L), normalized to the 87 "
-            "canonical Minnesota counties. Out-of-jurisdiction names are excluded; "
-            "side county-code anomalies do not split a county denominator."
+            "Roads are associated with each distinct Minnesota county named on either side (CO_NAME_L or CO_NAME_R). "
+            "Shared segments count once in each associated county and once in the statewide denominator (records with at least one recognized Minnesota county). "
+            "Associations do not prove countywide coverage or publisher identity."
         ),
     },
 }
@@ -143,3 +143,28 @@ def canonical_minnesota_county(value: object) -> str | None:
     if not name:
         return None
     return _county_name_lookup().get(name.casefold())
+
+
+def road_attribution_basis(data: dict) -> str | None:
+    """Saved road observations without a version marker predate PI-20."""
+    if not isinstance(data, dict):
+        return None
+    standard = data.get("standard")
+    key = data.get("standard_key") or (standard.get("key") if isinstance(standard, dict) else None)
+    if key != "road":
+        return None
+    marker = data.get("road_attribution_basis")
+    if marker is None:
+        return "left-side-only (legacy)"
+    return marker if marker in ("either-side", "left-side-only (legacy)") else "unknown"
+
+
+def observation_grouping_note(key: str, data: dict) -> str:
+    if key == "road":
+        basis = road_attribution_basis({**data, "standard_key": "road"})
+        if basis == "left-side-only (legacy)":
+            return ("Legacy road observation: grouped by left-side county name only (CO_NAME_L). "
+                    "Right-side-only associations are excluded; countywide coverage is not established.")
+        if basis != "either-side":
+            return "Road observation attribution basis is unknown; countywide coverage is not established."
+    return gac_defaults(key)["grouping_note"]
