@@ -320,6 +320,11 @@ def sanitize_public_render_state(state: dict) -> dict:
 
         if source_id == "mn-parcel-county-catalog":
             summary["county_records"] = _sanitize_catalog_records(source.get("county_records"))
+        elif source_id == "mn-county-data-participation":
+            from .county_participation import public_records
+            records = public_records(source.get("county_records"))
+            if records is not None:
+                summary["county_records"] = records
 
         gac = _sanitize_gac(source.get("gac_completeness"))
         if gac:

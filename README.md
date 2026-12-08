@@ -46,6 +46,22 @@ reviewed direct links to bounded regular checks and their public results.
 
 *Actual public dashboard (v0.5.4), captured November 18, 2026. Counts, check times, and field-population percentages change as new observations arrive.*
 
+## Current participation versus publication
+
+The live public dashboard displayed v0.6.3 on December 8, 2026; the
+release record in main is still pending reconciliation through
+[PR #297](https://github.com/clearparcel/GIS-Data-Watchtower/pull/297).
+The older merged deployment record above is not evidence of the current
+version of every surface. See [repository currency review](docs/county-participation.md#repository-currency-review-2026-12-08).
+
+The dated October 6 research inventory is historical; current published coverage
+comes from the live snapshot. On December 8, 2026, the MnGeo participation layer
+reported 61 parcel opt-ins, while the published compilation and Watchtower
+observations showed 60. Meeker was opted in but not observed in the compilation.
+These are dated observations, not hard-coded live coverage counts. See
+[county participation monitoring](docs/county-participation.md) for source evidence
+and the proposed enrollment gate.
+
 ## What is Watchtower?
 
 **ClearParcel GIS Data Watchtower** is an open-source Python monitoring and reporting application. Its public website helps county staff, GIS professionals, researchers, and residents understand where Minnesota public geospatial data is available and what the latest recorded checks show.
