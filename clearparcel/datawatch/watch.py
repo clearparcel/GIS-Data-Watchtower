@@ -2098,9 +2098,13 @@ def _sda_query(source: dict, timeout: int) -> dict:
 
 def _arcgis_county_catalog(source: dict, timeout: int) -> dict:
     """Query a small ArcGIS metadata layer and retain county-level catalog observations."""
+    from .county_participation import SOURCE_ID, SOURCE_URL, OUT_FIELDS, FLAGS, parse_rows, secondary_fips_mismatches
+    participation = source.get("id") == SOURCE_ID
+    if participation and (source.get("url") != SOURCE_URL or source.get("item_metadata") is True):
+        raise PermanentProviderError(200, "Participation source identity or request options invalid")
     params = {
-        "where": source.get("where", "1=1"),
-        "outFields": ",".join(source.get("out_fields") or ["countyname", "rundate", "acqdate", "data_url", "viewer_url", "gac_open_approval"]),
+        "where": "1=1" if participation else source.get("where", "1=1"),
+        "outFields": ",".join(OUT_FIELDS if participation else source.get("out_fields") or ["countyname", "rundate", "acqdate", "data_url", "viewer_url", "gac_open_approval"]),
         "returnGeometry": "false",
         "f": "json",
     }
@@ -2116,7 +2120,12 @@ def _arcgis_county_catalog(source: dict, timeout: int) -> dict:
     minnesota = source.get("county_membership") == "minnesota" or source.get("id") == "mn-parcel-county-catalog"
     features = _response_features(data, "ArcGIS county catalog")
     membership_error = None
-    if minnesota:
+    if participation:
+        try:
+            records = parse_rows(features)
+        except ValueError as exc:
+            raise PermanentProviderError(200, str(exc)) from exc
+    elif minnesota:
         records, membership_error = _minnesota_catalog_records(features, county_field)
     else:
         records = {}
@@ -2144,6 +2153,11 @@ def _arcgis_county_catalog(source: dict, timeout: int) -> dict:
         "catalog_hash": _hash_json(stable),
         "problems": problems,
     }
+    if participation:
+        result["tracked_values"] = {f"{county}: {field}": row[field] for county, row in records.items() for field in (*FLAGS, "County_FIPS")}
+        mismatches = secondary_fips_mismatches(records)
+        if mismatches:
+            result["quality_warnings"] = [f'{len(mismatches)} secondary county FIPS codes disagree with validated primary FIPS/name']
     if source.get("item_metadata") is True:
         # Hashes above cover only MnGeo's catalog fields; item metadata is display context.
         signal = _attach_item_metadata(records, source, timeout)
@@ -2915,7 +2929,7 @@ def _check_sources_unlocked(
                         if quality_key in details and isinstance(previous.get(quality_key), dict):
                             details[quality_key] = previous[quality_key]
                 details["observation_fingerprint"] = _observation_fingerprint(details)
-                if source["id"] == "mn-parcel-county-catalog" and isinstance(details.get("county_records"), dict):
+                if source["id"] in {"mn-parcel-county-catalog", "mn-county-data-participation"} and isinstance(details.get("county_records"), dict):
                     details["catalog_observed_at"] = source_checked_at
                     details["catalog_retained"] = False
                     details["catalog_time_inferred"] = False
@@ -3004,7 +3018,7 @@ def _check_sources_unlocked(
             quality_key = "gac_completeness" if _gac_enabled(source.get("gac_completeness")) else (
                 "mngac_completeness" if _gac_enabled(source.get("mngac_completeness")) else None
             )
-            if source["id"] == "mn-parcel-county-catalog":
+            if source["id"] in {"mn-parcel-county-catalog", "mn-county-data-participation"}:
                 previous_catalog = previous_sources.get(source["id"], {})
                 if isinstance(previous_catalog.get("county_records"), dict):
                     records[source["id"]]["county_records"] = previous_catalog["county_records"]

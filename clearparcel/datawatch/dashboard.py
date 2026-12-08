@@ -684,6 +684,29 @@ def _county_snapshot(config: dict, slug: str, *, include_mngac: bool = True, sta
     }
 
 
+def _participation_summary(state: dict, views: dict | None = None) -> dict:
+    from .county_participation import summarize
+    # Do not treat a county-direct GAC observation as the statewide publication.
+    # Reuse the existing projected view only when it is the actual statewide source.
+    chosen_id, _ = _mngac_source(state)
+    source = (state.get("sources") or {}).get("mn-state-parcels") or {}
+    if chosen_id == "mn-state-parcels":
+        data = _snapshot_gac_view(state, "parcel", views) or {}
+    else:
+        payload = gac_payload(source, "parcel", require=("fields", "counties"))
+        data = project_gac(payload) if payload else {}
+    counties = data.get("counties")
+    published = None
+    if isinstance(counties, dict) and type(data.get("covered_counties")) is int and len(counties) == data["covered_counties"]:
+        if all(isinstance(row, dict) and type(row.get("record_count")) is int and row["record_count"] > 0 for row in counties.values()):
+            published = list(counties)
+    observed = data.get("observed_at") or source.get("last_success_at")
+    return summarize(state, published, published_observed_at=observed,
+                     published_retained_or_overdue=bool(source.get("status") not in {"ok", "warn"}
+                        or source.get("gac_check_status") in {"error", "unsupported"} or source.get("deferred")
+                        or source.get("stale") or source.get("worker_stale") or source.get("check_withheld")))
+
+
 def _statewide_snapshot(config: dict) -> dict:
     state = _dashboard_state(config)
     research = load_parcel_access()
@@ -723,6 +746,7 @@ def _statewide_snapshot(config: dict) -> dict:
         **_snapshot_time_fields(state.get("generated_at"), "watchtower_last_checked"),
         "overall": _status_class(state.get("overall","unknown")),
         "county_count": len(counties),
+        "participation": _participation_summary(state, views),
         "source_count": len(aggregate_sources),
         "sources": aggregate_sources,
         "workers": state.get("workers") or {},

@@ -61,6 +61,7 @@ Keep these concepts separate:
 1. **County-direct parcel access** — how the county itself makes parcel GIS data available.
 2. **Statewide open coverage** — whether the county is represented in MnGeo Plan Parcels Open.
 3. **Watchtower monitoring coverage** — whether Watchtower actively observes the county through a county-direct source, MnGeo Plan Parcels Open, or both.
+4. **Current statewide opt-in participation** - a separate MnGeo participation observation; opt-in is not published coverage, direct access or monitoring authority.
 
 Do not overload runtime monitoring health with research conclusions.
 
@@ -69,7 +70,7 @@ Do not overload runtime monitoring health with research conclusions.
 - Runtime source health and worker state remain separate from the research dataset.
 - A county has a **monitoring path** when it is observed through a county-specific source, MnGeo Plan Parcels Open, or both; overlap is counted once. It is **actively checked** only when it has a monitoring path *and* its latest check (and worker report) is within the freshness window; otherwise it is shown as **check overdue**, still counted as having a monitoring path. (Owner decision, 2026-10-13.)
 - Do not hard-code statewide coverage counts when they can be derived from the current aggregate.
-- Counties whose `monitoring.decision` is `hold-for-terms` in `minnesota_county_parcel_access.json` must not receive unattended county-direct parcel monitoring until official evidence changes. The data file is the authority; do not hard-code the list in code. As of 2026-10-13 it holds **Blue Earth, Brown, Faribault, Kandiyohi, Lake, Lincoln, Lyon, McLeod, Stevens, Swift, and Wilkin**.
+- Counties whose `monitoring.decision` is `hold-for-terms` in `minnesota_county_parcel_access.json` must not receive unattended county-direct parcel monitoring until official evidence changes. The data file is the authority; do not hard-code the list in code.
 - The same monitoring object may record outreach: `contacted_date`, `reply`, `scope` (`none`, `details-and-count`, or `full`), and `stop_requested`. Owner decision: an operator-enrolled public ArcGIS REST layer may receive bounded service-metadata and one-record-count checks when the county's policy is silent; affirmative county permission is not required. A specific county policy or employee stop request, cease-and-desist, or actual fee/license/request conflict remains a hold. `hold-for-terms` and `not-appropriate` parcel decisions remain authoritative. `stop_requested` also skips a direct query of that county's ArcGIS Online hosted feature or map service. Direct file-update checks retain their affirmative permission requirement. MnGeo, the Geospatial Commons, and ArcGIS Online item metadata stay outside the county REST stop gate. Editor enrollment still requires an open source, reviewed restrictions, a dated policy review with no known restriction, a supported public endpoint, and an explicit operator selection; it does not change the daily cadence or bounded request rules.
 - A source with `"enabled": false` is never polled. Sources with `execution_profiles` are polled only by a worker that declares a matching profile (`--execution-profile` or `WATCHTOWER_EXECUTION_PROFILE`).
 
