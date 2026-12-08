@@ -8,7 +8,7 @@
 
 **[Explore the live public dashboard](https://gis-watchtower.clear-parcel.com/)** · **[User guide](docs/user-guide.md)** · **[Documentation index](docs/README.md)**
 
-**Source version: v0.6.3.** See the [security release notes](docs/release-v0.6.3.md).
+**Source version: v0.7.0.** Release candidate, not deployed. See the [release candidate notes](docs/release-v0.7.0.md).
 
 The public dashboard, internal dashboard, county editor, attachment scanner, regular cloud worker,
 public publisher and weekly digest run **v0.6.3**, deployed November 29, 2026. See the

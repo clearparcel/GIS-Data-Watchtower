@@ -20,7 +20,7 @@ reported 60. The Meeker opt-in date is unknown; opt-in is not publication.
 The October 6 committed parcel-access inventory records the then-published
 59 counties. Keep dated evidence; do not overwrite county-direct policies,
 monitoring permissions or publication flags from participation alone.
-December county research changes from PRs #304-307 and #309-311 are integrated into a review candidate; no publication or production deployment is inferred.
+December county research changes from PRs #304-307 and #309-311 were integrated through merged PR #313; no publication or production deployment is inferred.
 
 ## Enrollment gate
 
@@ -89,8 +89,8 @@ from the current 60 published and 61 opt-in observations. Remove stale
 duplicated hold lists from operational instructions and continue deriving
 counts from validated state. The November 18 user guide screenshots are
 dated, not current UI proof; refresh after the next validated deployment.
-December county research PRs already overlap the committed inventory, so
-reconcile those PRs before changing the same county records. Main at
+The December county research PRs overlapped the committed inventory and
+were subsequently reconciled through PR #313. Preserve that review history. Main at
 a818829522c4e002ba8d3537be02cccac402d86e has 85 review dates on October 5-6,
 one on October 14 and one on November 5. The December 8 public snapshot
 retains the same legacy county-direct classifications, but also contains
@@ -134,7 +134,9 @@ dispatch was performed.
 
 Preserve the owner-confirmed verbal permission and bounded attribution scope.
 Verify all availability flag semantics and actual live release version.
-Review and test the integrated exact head, then separately approve registry enrollment,
+PR #313's integrated exact-head CI and independent follow-up review passed;
+its merge preserved the original county-stack commits. Review and test the
+versioned release candidate, then separately approve registry enrollment,
 production deployment and acceptance. Expand policy years, source links,
 notes, CSV/XLSX, county detail, and road/address/ESZ publication reconciliation
 only after validating their meanings, safety and reuse terms. Do not start
