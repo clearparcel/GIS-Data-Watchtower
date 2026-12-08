@@ -6,10 +6,6 @@
 
 [Two-county currency evidence and Roseau cutover follow-up](lqp-red-lake-currency-2026-12-07.md): Lac qui Parle native 9,038 vs hosted 7,103 and state 8,876; Red Lake viewer 4,215 vs state 4,200. Actual publisher vintage and full access terms remain open. Roseau replacement configured; first regular observation pending. No new monitoring enrollment for these two counties.
 
-## December 7 application OpenSSL remediation candidate
-
-CI for county research PRs #304?#306 failed the enforcing application image scan. A separate security-only candidate explicitly refreshes Debian OpenSSL, libssl3t64 and openssl-provider-legacy and requires each installed version to be at least 3.5.10-1~deb13u1. See [security follow-up](security-openssl-2026-12-07.md). Initial #308 application scan passed, but the attachment scanner reported three BusyBox findings; the follow-up requires busybox, busybox-binsh and ssl_client at least 1.37.0-r32. Exact-head image builds, both enforcing scans and release acceptance remain pending; no production change is claimed.
-
 ## December 7 Roseau source replacement candidate
 
 The [Roseau incident and replacement ledger](roseau-source-replacement-2026-12-07.md) records the seven scheduled ArcGIS 404 errors, official Atlas parcel layer identity and matching one-time count of 16,011. Two replacement inventory products are recorded without runtime enrollment or inherited source observations. Terms review and owner-authorized cutover remain outstanding; full Roseau research stays open.
@@ -22,9 +18,17 @@ The [statewide screening ledger](statewide-review-2026-12-07.md) compares all 87
 
 Initial research corrections and outstanding approval mapping are recorded in the [December 6 implementation ledger](county-research-update-2026-12-06.md). Roseau remains open. No production release or monitoring configuration change is claimed. A separate PI-20 development candidate corrects either-side road attribution while preserving unique statewide statistics and labeling retained legacy observations. Live verification and release acceptance remain pending. A separate endpoint-reconciliation candidate preserves safe hosting categories through public projection and prevents disputed Douglas/Koochiching observations from inheriting unmatched inventory or schema evidence; current production endpoint receipts remain outstanding. The December 7 second research tranche updates evidence for thirteen additional counties, including fee distinctions and Dodge statewide participation, while preserving all runtime monitoring decisions. Exact approval-ID mapping and unresolved evidence remain open.
 
-## v0.6.3 security release candidate — not deployed
+## December 7 container security follow-up; merged source, deployment not verified
 
-The standalone container remediation in [PR #295](https://github.com/clearparcel/GIS-Data-Watchtower/pull/295) is merged and its merged-source CI passed. The next release refreshes the Zstandard, XML and OpenSSL runtime libraries. Versioned release CI, image validation and staging acceptance remain required. Production remains v0.6.2; Cloudflare migration PR #294 is not part of this release. See [release candidate notes](release-v0.6.3.md).
+[PR #308](https://github.com/clearparcel/GIS-Data-Watchtower/pull/308) merged as `a818829522c4e002ba8d3537be02cccac402d86e`. The patch requires updated Debian OpenSSL packages and Alpine BusyBox packages; see the [dated security follow-up](security-openssl-2026-12-07.md). Its exact-head CI and merged-source CI succeeded (runs [47829671394](https://github.com/clearparcel/GIS-Data-Watchtower/actions/runs/47829671394) and [47836863000](https://github.com/clearparcel/GIS-Data-Watchtower/actions/runs/47836863000)). This supersedes the earlier failed-scan status, not the need for release-specific image and production acceptance.
+
+## December 8 MnGeo participation source; dormant implementation
+
+[PR #312](https://github.com/clearparcel/GIS-Data-Watchtower/pull/312) merged as `c9d4a116ce6becfa544de4c7a894fe8df56ec22f`. All seven merged-source CI jobs passed ([48110182687](https://github.com/clearparcel/GIS-Data-Watchtower/actions/runs/48110182687)). The separate participation adapter is not enrolled or deployed. On December 8 the owner confirmed verbal permission from MnGeo for the discussed low-frequency monitoring and attributed reporting scope; see the [participation authorization and enrollment gate](county-participation.md). Separate operational approval and release acceptance remain open. No current production activation is claimed.
+
+## v0.6.3 security release deployed November 29, 2026
+
+The dashboards, county editor, attachment scanner, regular cloud worker, public publisher and weekly digest use the security release from `0686a08491452f5d648cd8569d0dd6dbfed52492`. Zstandard, XML and OpenSSL runtime libraries were refreshed. Both actual production images passed independent scans with zero fixable high or critical findings at verification. Staging and production smoke checks passed; the first ordinary scheduled publisher execution succeeded. No monitoring schedules or invocation policies changed. See the [release record](release-v0.6.3.md). Cloudflare migration PR #294 remains separate.
 
 ## v0.6.2 deployed November 19, 2026
 
