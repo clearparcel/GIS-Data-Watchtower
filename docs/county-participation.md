@@ -1,6 +1,6 @@
 # County participation monitoring
 
-Source-only candidate; not enrolled or deployed. The public experience
+Merged dormant source functionality (PR #312); not enrolled or deployed. The public experience
 [Data Availability and Opt-In Status for Minnesota Counties](https://experience.arcgis.com/experience/edab1eeaa70b42cfb188530579c20fa9/)
 uses [feature layer 0](https://services.arcgis.com/9OIuDHbyhmH91RfZ/arcgis/rest/services/county_opendata_ExportFeatures/FeatureServer/0)
 (ArcGIS item 64feaa6c8a98486695d5fbb64c6c56e3).
@@ -65,12 +65,12 @@ county list, with both timestamps. No observation means unavailable, not zero.
 
 ## Repository currency review (2026-12-08)
 
-The live public dashboard footer reports v0.6.3. Main's README, STATUS,
-generated current-status, release policy and docs index still describe
-v0.6.2 as deployed. Open PR #297 already proposes recording the November 29
-v0.6.3 deployment; it predates the newer security work and must be reconciled
-with main rather than duplicated or merged without review. The public footer
-alone does not verify the versions of every worker or private service.
+On December 8 the live public dashboard footer reported v0.6.3, while
+main's release documentation still reported v0.6.2. This discrepancy was
+reconciled on the existing release-record branch (PR #297), preserving
+the November 29 release evidence and newer security and dormant feature
+records. The public footer does not independently verify the versions of
+private services or workers.
 
 The current security patch #308 is on main but production acceptance is not
 established by source merge. Preserve release history as history. The October
