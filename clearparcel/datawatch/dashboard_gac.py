@@ -15,10 +15,13 @@ from clearparcel.datawatch.gac_standards import (
     load_gac_standard,
     normalize_standard_key,
     standard_field_counts,
+    observation_grouping_note,
+    road_attribution_basis,
 )
 from clearparcel.datawatch.product import page_title
 from .dashboard_gac_counties import navigation, resolve_county, county_map, render_county_results
 from .dashboard_copy import COMPLETENESS_NOTE
+from .parcel_name_metrics import standard_parcel_metrics
 
 
 def _n(value) -> str:
@@ -183,6 +186,9 @@ def _render_gac_standard(config: dict, standard_key: str, county: dict | None = 
     payload_json = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
     export_q = urllib.parse.urlencode({"standard": standard_key})
     record_label = defaults["record_label"]
+    road_note = ('<p class="mngac-note">Road associations can include counties without public-data opt-in. '
+                 'County scores describe the observed subset, not countywide network coverage. '
+                 'Do not sum county counts to obtain a unique statewide total.</p>' if standard_key == "road" else "")
     map_svg = county_map(standard_key, data)
     text_rule_note = (
         "Routine text population is non-null based; empty strings may count as populated in this lightweight observation."
@@ -205,7 +211,8 @@ def _render_gac_standard(config: dict, standard_key: str, county: dict | None = 
   <div class="card"><div class="muted">Open {_dashboard._esc(record_label)}</div><div class="metric">{_dashboard._esc(f"{record_count:,}" if isinstance(record_count,int) else "—")}</div><span class="subtext">Records used for the current population statistics.</span></div>
   <div class="card"><div class="muted">Required fields filled</div><div class="metric">{_dashboard._esc(f"{mandatory_pct:.2f}%" if isinstance(mandatory_pct,(int,float)) else "—")}</div><span class="subtext">{mandatory_count} Mandatory fields; population is descriptive, not a compliance grade.</span></div>
 </div>
-<div class="mngac-note"><strong>Interpretation:</strong> this measures whether standardized fields contain values; it is <strong>not a standards-compliance score</strong>. Conditional and Optional fields can legitimately be blank. {_dashboard._esc(text_rule_note)} For public NG911-derived layers, NG911 participation and GAC public-data opt-in are separate facts. Source: {standard_link}. Observation: {_dashboard._format_time_pair(observed_at)}. {_dashboard._esc(defaults["grouping_note"])}</div>
+<div class="mngac-note"><strong>Interpretation:</strong> this measures whether standardized fields contain values; it is <strong>not a standards-compliance score</strong>. Conditional and Optional fields can legitimately be blank. {_dashboard._esc(text_rule_note)} For public NG911-derived layers, NG911 participation and GAC public-data opt-in are separate facts. Source: {standard_link}. Observation: {_dashboard._format_time_pair(observed_at)}. {_dashboard._esc(observation_grouping_note(standard_key, data))}</div>
+{road_note}
 <div class="card">
   <div class="section-head"><div><h2>Interactive Minnesota county map</h2><p>Select a field or summary statistic, then select a county.</p></div></div>
   <div class="mngac-controls"><label>Map statistic<select id="mngac-metric">{"".join(options)}</select></label></div>
@@ -539,11 +546,20 @@ def _render_county_gac_summaries(state: dict, county: dict) -> str:
             availability = "Not represented in the public statewide layer"
             fill = "No data"
         submitted = profile_time(meta.get("submitted_at")) if meta.get("submitted_at") else "Not available"
+        road_context = ""
+        if standard_key == "road":
+            flag = lambda v: "Yes" if v is True else "No" if v is False else "Unknown"
+            if isinstance(stats, dict):
+                availability = f"{_n(stats.get('record_count'))} associated road segments"
+            road_context = (f'<br><strong>NG911 contribution:</strong> {flag(meta.get("ng911_upload"))}'
+                            f'<br><strong>Public-data opt-in:</strong> {flag(meta.get("gac_open"))}'
+                            f'<br><strong>Attribution:</strong> {_dashboard._esc(road_attribution_basis({**data, "standard_key": "road"}))}'
+                            '<br>Countywide coverage is not established by these associations.')
         cards.append(
             f'<div class="card"><h3>{_dashboard._esc(label)}</h3>'
             f'<p><strong>Public representation:</strong> {_dashboard._esc(availability)}'
             f'<br><strong>Required fields filled:</strong> {_dashboard._esc(fill)}'
-            f'<br><strong>Latest reported submission:</strong> {_dashboard._esc(submitted)}</p>'
+            f'<br><strong>Latest reported submission:</strong> {_dashboard._esc(submitted)}{road_context}</p>'
             f'<p><a href="/mngac?standard={_dashboard._esc(standard_key)}">Open statewide standard →</a></p></div>'
         )
     return (
@@ -566,6 +582,8 @@ def _gac_county_payload(state: dict, standard_key: str, county_name: str, *, dat
     county = county if isinstance(county, dict) else None
     return {
         "standard_key": standard_key,
+        **({"road_attribution_basis": road_attribution_basis({**data, "standard_key": "road"}),
+            "road_countywide_coverage": "not-established"} if standard_key == "road" else {}),
         "standard": data.get("standard") or {},
         "method": data.get("method"),
         "population_scope": data.get("population_scope"),
@@ -578,6 +596,7 @@ def _gac_county_payload(state: dict, standard_key: str, county_name: str, *, dat
         "mandatory_population_percent": (county or {}).get("mandatory_population_percent"),
         "fields": data.get("fields") or {},
         "county": county,
+        **({"parcel_field_population": standard_parcel_metrics(county, data.get("fields"))} if standard_key == "parcel" else {}),
         "metadata": metadata if isinstance(metadata, dict) else {},
     }
 

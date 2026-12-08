@@ -128,7 +128,12 @@ class CountyScanProjectionTests(unittest.TestCase):
             detail = dict(_gac_xlsx_sheets(snapshot))["GAC Detail"]
             measured = [row for row in detail[1:] if row[2] == field]
             self.assertEqual(len(measured), 59)
-            self.assertTrue(all(row[5:] == [True, 51689, 51689, 100.0] for row in measured))
+            header = detail[0]
+            for row in measured:
+                cells = dict(zip(header, row))
+                self.assertEqual([cells[k] for k in ('Population scanned', 'Populated records', 'Record count', 'Population percent')],
+                                 [True, 51689, 51689, 100.0])
+                self.assertIsNone(cells['Road attribution basis'])
             self.assertEqual(len(detail) - 1, 59 * 91)
             self.assertTrue(all(row[5] is True for row in detail[1:]))
             csv_rows = list(csv.DictReader(io.StringIO(_snapshot_csv(snapshot))))

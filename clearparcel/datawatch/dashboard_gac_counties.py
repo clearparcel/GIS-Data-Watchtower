@@ -9,8 +9,9 @@ from urllib.parse import urlencode
 from . import dashboard as dashboard
 from .county_profile_panel import percentage_color, percentage_legend, profile_time, render_direct_schema_findings
 from .direct_gac_schema import direct_schema_assessment
-from .gac_standards import gac_defaults, load_gac_standard, standard_field_counts, standard_keys
+from .gac_standards import gac_defaults, load_gac_standard, standard_field_counts, standard_keys, observation_grouping_note, road_attribution_basis
 from .product import page_title
+from .parcel_name_metrics import standard_parcel_metrics
 from .dashboard_copy import COMPLETENESS_NOTE, requirement_label, technical_field_details
 
 LABELS = {'parcel': 'Parcels', 'address': 'Address Points', 'road': 'Road Centerlines'}
@@ -116,11 +117,19 @@ def render_county_results(config: dict, standard_key: str, county: dict | None) 
     standard = schema.get('standard') or {}
     if source.get('gac_check_status') in {'error', 'unsupported'}:
         body += '<p class="mngac-note warn" role="status">Latest configured GAC check failed. Results may be from an earlier successful observation.</p>'
+    if standard_key == "road" and data:
+        body += '<p class="mngac-note">' + esc(observation_grouping_note("road", data)) + ' County scores measure the observed associations, not countywide network coverage.</p>'
     if not county:
         body += '<div class="gac-county-heading"><h2>Explore county results</h2><p>Choose a county above or on the map to see its record counts, data completeness and individual field results.</p></div>'
     else:
         body += f'<div class="gac-county-heading"><h2>{esc(name)} County — {LABELS[standard_key]}</h2><p>County results from {esc(defaults["dataset_label"])}. Observation: {esc(profile_time(observed))}.</p></div>'
-        body += f'<details class="profile-evidence"><summary>How this is measured</summary><p>{esc(standard.get("short_name") or standard.get("name"))} v{esc(standard.get("version") or "—")}. {esc(defaults["grouping_note"])}</p></details>'
+        body += f'<details class="profile-evidence"><summary>How this is measured</summary><p>{esc(standard.get("short_name") or standard.get("name"))} v{esc(standard.get("version") or "—")}. {esc(observation_grouping_note(standard_key, data))}</p></details>'
+        if standard_key == 'road':
+            meta = (data.get('county_metadata') or {}).get(name) or {}
+            flag = lambda v: 'Yes' if v is True else 'No' if v is False else 'Unknown'
+            body += (f'<p><strong>NG911 contribution:</strong> {flag(meta.get("ng911_upload"))}; '
+                     f'<strong>Public-data opt-in:</strong> {flag(meta.get("gac_open"))}. '
+                     'Associated records may be present without public-data opt-in. Countywide coverage is not established.</p>')
         if not isinstance(stats, dict):
             reason = ('This county is not represented in the current saved observation.' if data else
                       'A saved observation for this MN GAC standard is not available yet.')
@@ -134,12 +143,24 @@ def render_county_results(config: dict, standard_key: str, county: dict | None) 
             all_card = f'<div class="card"><div class="muted">Completeness across all standard fields</div><div class="metric">{all_rate}</div></div>'
             mandatory_card = f'<div class="card"><div class="muted">Required fields filled</div><div class="metric">{_percent(stats.get("mandatory_population_percent"))}</div></div>'
             ordered_cards = (all_card + mandatory_card) if standard_key == 'parcel' else (mandatory_card + all_card)
+            count_label = 'Associated road segments' if standard_key == 'road' else 'County ' + defaults['record_label']
             body += f'''<div class="grid primary-grid" role="group" aria-label="Selected county summary">
-<div class="card"><div class="muted">County {esc(defaults['record_label'])}</div><div class="metric">{_count(stats.get('record_count'))}</div></div>
+<div class="card"><div class="muted">{esc(count_label)}</div><div class="metric">{_count(stats.get('record_count'))}</div></div>
 {ordered_cards}
 <div class="card"><div class="muted">Standard fields</div><div class="metric">{len(schema['fields'])}</div></div></div>
 <p class="mngac-note">{COMPLETENESS_NOTE}</p>'''
+            if standard_key == 'road' and road_attribution_basis({**data, 'standard_key': 'road'}) == 'either-side':
+                body += (f'<p>Left association: {_count(stats.get("left_association_count"))}; '
+                         f'right association: {_count(stats.get("right_association_count"))}; '
+                         f'both sides: {_count(stats.get("both_association_count"))}. '
+                         'Either-side count counts each segment only once in this county.</p>')
             if standard_key == 'parcel':
+                focus = standard_parcel_metrics(stats, data.get('fields'))
+                focus_rows = ''.join(f'<tr><th scope="row">{esc(field)}</th><td>{_count(metric["populated"])}</td><td>{_count(metric["record_count"])}</td><td>{_percent(metric["percent"])}</td></tr>' for field, metric in focus.items())
+                body += ('<section class="card"><h3>Identifier, owner and taxpayer field population</h3>'
+                         '<p>Standardized MnGeo fields are measured separately. No data is not zero. Population does not certify uniqueness, identity, or legal ownership.</p>'
+                         '<div class="table-scroll"><table><thead><tr><th>Standard field</th><th>Populated</th><th>Records</th><th>Share filled</th></tr></thead><tbody>'
+                         + focus_rows + '</tbody></table></div></section>')
                 labels = standard_field_counts(schema=schema)
                 body += (f'<details class="profile-evidence"><summary>About the map percentages</summary><p class="subtext">The {labels["mandatory_words"]} mandatory fields can yield identical percentages across '
                          'counties even when all-field population differs. The parcel map compares all '

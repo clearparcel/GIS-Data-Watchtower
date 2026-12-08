@@ -1,12 +1,28 @@
 # Project status
 
+## December 7 county currency follow-up
+
+[Two-county currency evidence and Roseau cutover follow-up](docs/lqp-red-lake-currency-2026-12-07.md): Lac qui Parle native 9,038 vs hosted 7,103 and state 8,876; Red Lake viewer 4,215 vs state 4,200. Actual publisher vintage and full access terms remain open. Roseau replacement configured; first regular observation pending. No new monitoring enrollment for these two counties.
+
+## December 7 Roseau source replacement candidate
+
+The [Roseau incident and replacement ledger](docs/roseau-source-replacement-2026-12-07.md) records the seven scheduled ArcGIS 404 errors, official Atlas parcel layer identity and matching one-time count of 16,011. Two replacement inventory products are recorded without runtime enrollment or inherited source observations. Terms review and owner-authorized cutover remain outstanding; full Roseau research stays open.
+
+## December 7 statewide currency and parcel-name reporting candidate
+
+The [statewide screening ledger](docs/statewide-review-2026-12-07.md) compares all 87 saved county parcel observations with the candidate registry and screens the 66 outside the recent detailed review set. MnGeo September corrections to St. Louis STATE_PIN and Murray OWNER_NAME are reflected in current field-population results. New candidate reporting separates owner and taxpayer name fields without adding direct-source queries. Detailed source currency and policy reviews, exact-head CI and release acceptance remain outstanding.
+
+## December 6 county research update (development only)
+
+Initial research corrections and outstanding approval mapping are recorded in the [December 6 implementation ledger](docs/county-research-update-2026-12-06.md). Roseau remains open. No production release or monitoring configuration change is claimed. A separate PI-20 development candidate corrects either-side road attribution while preserving unique statewide statistics and labeling retained legacy observations. Live verification and release acceptance remain pending. A separate endpoint-reconciliation candidate preserves safe hosting categories through public projection and prevents disputed Douglas/Koochiching observations from inheriting unmatched inventory or schema evidence; current production endpoint receipts remain outstanding. The December 7 second research tranche updates evidence for thirteen additional counties, including fee distinctions and Dodge statewide participation, while preserving all runtime monitoring decisions. Exact approval-ID mapping and unresolved evidence remain open.
+
 ## December 7 container security follow-up; merged source, deployment not verified
 
 [PR #308](https://github.com/clearparcel/GIS-Data-Watchtower/pull/308) merged as `a818829522c4e002ba8d3537be02cccac402d86e`. The patch requires updated Debian OpenSSL packages and Alpine BusyBox packages; see the [dated security follow-up](docs/security-openssl-2026-12-07.md). Its exact-head CI and merged-source CI succeeded (runs [47829671394](https://github.com/clearparcel/GIS-Data-Watchtower/actions/runs/47829671394) and [47836863000](https://github.com/clearparcel/GIS-Data-Watchtower/actions/runs/47836863000)). This supersedes the earlier failed-scan status, not the need for release-specific image and production acceptance.
 
 ## December 8 MnGeo participation source; dormant implementation
 
-[PR #312](https://github.com/clearparcel/GIS-Data-Watchtower/pull/312) merged as `c9d4a116ce6becfa544de4c7a894fe8df56ec22f`. All seven merged-source CI jobs passed ([48110182687](https://github.com/clearparcel/GIS-Data-Watchtower/actions/runs/48110182687)). The separate participation adapter is not enrolled or deployed; the [source terms and enrollment gate](docs/county-participation.md) remain open. No current production activation is claimed.
+[PR #312](https://github.com/clearparcel/GIS-Data-Watchtower/pull/312) merged as `c9d4a116ce6becfa544de4c7a894fe8df56ec22f`. All seven merged-source CI jobs passed ([48110182687](https://github.com/clearparcel/GIS-Data-Watchtower/actions/runs/48110182687)). The separate participation adapter is not enrolled or deployed. On December 8 the owner confirmed verbal permission from MnGeo for the discussed low-frequency monitoring and attributed reporting scope; see the [participation authorization and enrollment gate](docs/county-participation.md). Separate operational approval and release acceptance remain open. No current production activation is claimed.
 
 ## v0.6.3 security release deployed November 29, 2026
 

@@ -10,7 +10,7 @@ import statistics
 from collections import Counter
 
 from .direct_gac_schema import load_direct_schema_assessments
-from .gac_standards import standard_keys
+from .gac_standards import standard_keys, road_attribution_basis
 from .public_projection import sanitize_public_render_state
 from .public_values import catalog_date
 
@@ -107,6 +107,8 @@ def build_summary(state: dict, profiles: dict, *, identity: dict, research: dict
             "retained": source.get("gac_check_status") in {"error", "unsupported"} or source.get("status") == "error",
             "metadata_summary": data.get("metadata_summary", {}), "source_feature_count": data.get("source_feature_count"),
             "ungrouped_record_count": data.get("ungrouped_record_count"),
+            **({"road_attribution_basis": road_attribution_basis({**data, "standard_key": "road"}),
+                "county_association_count": data.get("county_association_count")} if key == "road" and data else {}),
             # Only real gaps: fully populated fields are not padding for the list.
             "gaps": sorted((f for f in gaps if f["unpopulated"] > 0), key=lambda f: (-f["unpopulated"], f["name"]))[:6],
             "measured_mandatory_count": len(measured) if denominator else 0}
@@ -179,11 +181,16 @@ def render_diagnostics(summary: dict) -> str:
                     + f'<a href="/mngac.csv?standard={key}">Download field measurements (CSV)</a></section>')
     road = summary["standards"]["road"]
     metadata = road["metadata_summary"]
-    road_note = (f'<p>Road representation: {road["covered_counties"]} counties; GAC-open metadata: {metadata.get("gac_open_counties", "unavailable")}; '
+    road_note = (f'<p>Road association basis: {esc(road.get("road_attribution_basis") or "Unavailable")}. '
+                 'Countywide coverage is not established. Do not sum county counts for the statewide unique total. '
+                 f'Road representation: {road["covered_counties"]} counties; GAC-open metadata: {metadata.get("gac_open_counties", "unavailable")}; '
                  f'represented without the open flag: {metadata.get("represented_without_gac_open", "unavailable")}. '
-                 'The cause of this classification difference has not been established. '
-                 f'Layer features: {road.get("source_feature_count")}; Minnesota grouped denominator: {road.get("record_count")}; '
-                 f'records outside that denominator: {road.get("ungrouped_record_count")}.</p>' if metadata else '')
+                 f'Confirmed non-opt-in associations: {metadata.get("associated_non_opt_in_counties", "unavailable")} counties; '
+                 f'unknown opt-in associations: {metadata.get("associated_unknown_opt_in_counties", "unavailable")} counties. '
+                 'Associations alone do not identify the submitting authority. '
+                 f'Layer features: {_count(road.get("source_feature_count"))}; Minnesota grouped denominator: {_count(road.get("record_count"))}; '
+                 f'county associations: {_count(road.get("county_association_count"))}; '
+                 f'records outside that denominator: {_count(road.get("ungrouped_record_count"))}.</p>' if road.get("road_attribution_basis") else '')
     return ('<div class="section-head"><h2>Coverage and data completeness</h2></div><div class="card">'
             '<h3>Parcel monitoring paths</h3><p>Unique counties; this measures observation paths, separately from access rights and source health.</p>'
             '<div class="table-scroll" tabindex="0" role="region" aria-label="Parcel monitoring paths"><table><thead><tr><th scope="col">Path</th><th scope="col">Counties</th><th scope="col">Share of counties</th></tr></thead>'

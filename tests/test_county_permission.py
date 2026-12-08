@@ -136,6 +136,19 @@ class CheckRuleTests(unittest.TestCase):
         self.assertEqual(checked, [])
         self.assertEqual(result["skipped_sources"], {"parcels": "stop-requested", "roads": "stop-requested"})
 
+    def test_brown_refusal_preserves_parcel_hold_without_countywide_stop(self):
+        permission = CountyPermission.from_record(load_parcel_access()['Brown'])
+        self.assertEqual(permission['reply'], 'declined')
+        self.assertEqual(permission['scope'], 'none')
+        self.assertFalse(permission['stop_requested'])
+        self.assertIn('provider declined', CountyPermission.public_note(permission))
+        sources = self.sources()
+        for source in sources:
+            source['county_slug'] = 'brown'
+        result, checked = self.checked_sources(sources)
+        self.assertEqual([source['id'] for source in checked], ['roads'])
+        self.assertEqual(result['skipped_sources']['parcels'], 'hold-for-terms')
+
     def test_hold_for_terms_still_blocks_parcels_when_a_scope_is_also_recorded(self):
         research = self.patched("Brown", contacted_date="2026-10-29", reply="permitted",
                                 scope="full", stop_requested=False)

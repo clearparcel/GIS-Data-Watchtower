@@ -291,11 +291,13 @@ only), `timeout_seconds` and `batch_size` whole numbers of at least 1,
 `population_scope` / `text_population_mode` one of their documented values.
 
 Parcel retains `CO_NAME` / `CO_CODE`. Address defaults to canonicalized
-`CO_NAME` grouping, while Road defaults to canonicalized `CO_NAME_L` so
-each statewide road segment contributes to one Minnesota county denominator.
+`CO_NAME` grouping. In the PI-20 candidate, Road requires `CO_NAME_L` and
+`CO_NAME_R` and groups by their raw pair; each distinct canonical county gets
+one association, while statewide record and populated-cell counts remain unique.
+Road county-code grouping and alternate single-side name fields are not accepted.
 Address/Road county-code fields remain schema-checked but are not used for
 grouping because code anomalies can split one named county into multiple
-provider statistics groups. The grouping fields may be overridden only when a
+provider statistics groups. Other grouping fields may be overridden only when a
 deployment has an evidence-backed compatible schema.
 
 For Address and Road, `population_scope` defaults to `mandatory`: every

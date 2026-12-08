@@ -4,7 +4,11 @@ import datetime as dt
 import math
 
 from clearparcel.datawatch.watch import _EXECUTION_PROFILES as _PUBLIC_WORKERS
-from clearparcel.datawatch.direct_gac_schema import observed_standard_field_names
+from clearparcel.datawatch.direct_gac_schema import observed_standard_field_names, load_direct_schema_assessments
+from clearparcel.datawatch.parcel_access import CountyPermission, load_parcel_access
+from clearparcel.datawatch.source_identity import endpoint_match
+from clearparcel.datawatch.gac_standards import road_attribution_basis
+from clearparcel.datawatch.parcel_name_metrics import normalized_direct_profiles
 from clearparcel.datawatch.public_values import safe_public_url, sanitize_item_metadata, sanitize_source_metadata, _metadata_text, _display_text
 
 
@@ -106,8 +110,8 @@ _COMPLETENESS_SCHEMA = {'field': _metadata_text, 'missing': _public_count, 'popu
 
 def _sanitize_completeness(value: object) -> dict:
     return {key: _project(record, _COMPLETENESS_SCHEMA)
-            for key, record in _records(value).items()
-            if key in ('parcel_id', 'owner', 'site_address', 'mailing_address') and isinstance(record, dict)}
+            for key, record in normalized_direct_profiles(value).items()
+            if key in ('parcel_id', 'owner', 'taxpayer', 'site_address', 'mailing_address') and isinstance(record, dict)}
 
 
 def _sanitize_catalog_records(records: object) -> dict:
@@ -138,6 +142,7 @@ def _sanitize_mngac(data: dict | None) -> dict | None:
         **{key: _public_count for key in (
             'record_count', 'fields_with_values', 'field_count', 'scanned_field_count',
             'scanned_fields_with_values', 'mandatory_fields_full', 'mandatory_field_count',
+            'left_association_count', 'right_association_count', 'both_association_count',
         )},
         'population_scope': _metadata_text,
         **{key: _public_percent for key in ('field_population_percent', 'mandatory_population_percent')},
@@ -173,7 +178,7 @@ def _sanitize_mngac(data: dict | None) -> dict | None:
         **{key: _public_count for key in (
             'record_count', 'field_count', 'scanned_field_count', 'covered_counties',
             'mandatory_field_count', 'excluded_county_groups',
-            'source_feature_count', 'ungrouped_record_count',
+            'source_feature_count', 'ungrouped_record_count', 'county_association_count', 'unrepresented_group_record_count',
         )},
         **{key: _public_percent for key in ('field_population_percent', 'mandatory_population_percent')},
     })
@@ -183,6 +188,9 @@ def _sanitize_mngac(data: dict | None) -> dict | None:
         {'key': _metadata_text, 'name': _display_text, 'short_name': _display_text,
          'version': _metadata_text, 'published': _public_date, 'published_at': _public_date},
     )
+    basis = road_attribution_basis(data)
+    if basis:
+        public['road_attribution_basis'] = basis
     link = safe_public_url(standard.get('source_url')) if isinstance(standard, dict) else None
     if link:
         public['standard']['source_url'] = link
@@ -206,6 +214,7 @@ def _sanitize_mngac(data: dict | None) -> dict | None:
             {key: _public_count for key in (
                 'metadata_counties', 'ng911_participants', 'gac_open_counties',
                 'represented_without_gac_open', 'gac_open_without_representation',
+                'associated_non_opt_in_counties', 'associated_unknown_opt_in_counties',
             )},
         )
     missing = data.get('source_schema_missing_fields')
@@ -293,6 +302,8 @@ def sanitize_public_render_state(state: dict) -> dict:
         if _worker_name(worker_name) and isinstance(worker, dict):
             public['workers'][worker_name] = _project(worker, _WORKER_SCHEMA)
 
+    # Only public inventory identifiers, never private endpoint URLs or hashes.
+    research = None
     for source_id, source in _records(state.get('sources')).items():
         if not _metadata_text(source_id) or not isinstance(source, dict):
             continue
@@ -311,6 +322,29 @@ def sanitize_public_render_state(state: dict) -> dict:
         metadata = sanitize_source_metadata(source)
         if metadata:
             summary['public_metadata'] = metadata
+            if metadata.get('adapter'):
+                summary['adapter'] = metadata['adapter']
+        if source.get('county_slug'):
+            host_class = CountyPermission.endpoint_host_class(source, presentation=True)
+            summary['public_endpoint_host_class'] = host_class
+        if source.get('category') == 'Parcels' and source.get('county_slug'):
+            audit = load_direct_schema_assessments().get(source_id)
+            if audit:
+                match = endpoint_match(source, [audit['url']])
+                if match is None and 'url' not in source and type(source.get('public_audit_endpoint_match')) is bool:
+                    match = source['public_audit_endpoint_match']
+                if match is not None:
+                    summary['public_audit_endpoint_match'] = match
+            if source['county_slug'] in ('douglas', 'koochiching', 'roseau'):
+                if research is None:
+                    research = load_parcel_access()
+                record = research[{'douglas': 'Douglas', 'koochiching': 'Koochiching', 'roseau': 'Roseau'}[source['county_slug']]]
+                items = record['source_inventory']['county_arcgis_rest']['sources']
+                if 'url' in source:
+                    summary['public_inventory_matches'] = sorted(item['inventory_id'] for item in items if endpoint_match(source, [link['href'] for link in item['approved_public_links']]) is True)
+                elif isinstance(source.get('public_inventory_matches'), list):
+                    allowed = {item['inventory_id'] for item in items}
+                    summary['public_inventory_matches'] = sorted(x for x in allowed if x in source['public_inventory_matches'])
 
         # Only public standard vocabulary: which MN GAC parcel names the feed
         # uses, so schema drift is visible without publishing its schema.

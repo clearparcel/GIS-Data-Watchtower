@@ -20,7 +20,7 @@ reported 60. The Meeker opt-in date is unknown; opt-in is not publication.
 The October 6 committed parcel-access inventory records the then-published
 59 counties. Keep dated evidence; do not overwrite county-direct policies,
 monitoring permissions or publication flags from participation alone.
-December county research changes are pending in PRs #304-307 and #309-311.
+December county research changes from PRs #304-307 and #309-311 are integrated into a review candidate; no publication or production deployment is inferred.
 
 ## Enrollment gate
 
@@ -31,8 +31,18 @@ use-limitation elements on December 8. The related Commons county open-data
 status dataset has its own CC0 metadata; that does not establish a license
 for this distinct participation layer. The layer reported a data edit time
 of 2026-11-24 15:35 UTC; that is not an opt-in decision date.
-Document applicable terms and attribution before separately authorized
-enrollment. Example private-registry entry (disabled; do not enable yet):
+On December 8, 2026, the ClearParcel owner confirmed that MnGeo granted
+permission verbally during that morning's meeting. This is an owner-reported
+authorization, not a written license or an independently inspected meeting
+record. Apply it only to the discussed participation-layer monitoring and
+attributed derived-status reporting: one bounded daily attribute-only query,
+no geometry or parcel records, with the existing backoff and source attribution.
+The exact wording of the verbal authorization is not independently available.
+Do not infer blanket commercial rights, permission for other services, or
+authority to change production configuration from this record.
+The source-specific permission gate is satisfied on that basis; release
+acceptance and explicit operator enrollment remain separate. Example
+private-registry entry (disabled; do not enable yet):
 
 ```json
 {
@@ -93,7 +103,14 @@ December research PR as published evidence.
 
 Base: a818829522c4e002ba8d3537be02cccac402d86e. Isolated feature branch:
 feature/mngeo-participation-20261208. Implementer: ChatGPT; independent
-exact-head review not yet performed. The approved CCE memory revision
+Claude Sonnet CLI review approved the original [PR #312](https://github.com/clearparcel/GIS-Data-Watchtower/pull/312)
+head [baf0ea2366a6ba8135b13496b58a2b4a57237a31](https://github.com/clearparcel/GIS-Data-Watchtower/pull/312/commits/baf0ea2366a6ba8135b13496b58a2b4a57237a31)
+with three nonblocking P3 notes; [review receipt](https://github.com/clearparcel/GIS-Data-Watchtower/pull/312#issuecomment-7524016908).
+The PR was subsequently squash-merged as
+[c9d4a116ce6becfa544de4c7a894fe8df56ec22f](https://github.com/clearparcel/GIS-Data-Watchtower/commit/c9d4a116ce6becfa544de4c7a894fe8df56ec22f).
+GitHub PR metadata confirms both identities; the original reviewed head is
+not an ancestor of main merely by virtue of a squash merge. This receipt
+does not constitute independent approval of the later integrated PR #313. The approved CCE memory revision
 was not available through the connected tools; repository instructions,
 live public sources and owner-directed scope were used, without treating
 historical context as current deployment authority.
@@ -115,9 +132,9 @@ dispatch was performed.
 
 ## Remaining gates
 
-Verify applicable source terms, publication and attribution permission,
-all availability flag semantics, and actual live release version.
-Review and test the exact head, then separately approve registry enrollment,
+Preserve the owner-confirmed verbal permission and bounded attribution scope.
+Verify all availability flag semantics and actual live release version.
+Review and test the integrated exact head, then separately approve registry enrollment,
 production deployment and acceptance. Expand policy years, source links,
 notes, CSV/XLSX, county detail, and road/address/ESZ publication reconciliation
 only after validating their meanings, safety and reuse terms. Do not start
