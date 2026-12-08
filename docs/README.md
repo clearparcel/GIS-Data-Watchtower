@@ -41,8 +41,8 @@ Choose the path that matches what you want to do. For the live dashboard and a c
 | [Provider-run alerting](provider-run-alerting-proposal.md) | Activated November 3, 2026 with v0.3.10: alert on Watchtower failures and missed runs separately from source errors |
 | [Public dashboard hosting](public-dashboard-hosting.md) | Anonymous sanitized service, access boundaries, publication, and freshness |
 | [Release policy](release-policy.md) | Versioning, evidence, and rollback expectations |
-| [v0.7.0 release candidate](release-v0.7.0.md) | Integrated county research, participation adapter, reporting and release acceptance gates |
-| [Current v0.6.3 release](release-v0.6.3.md) | Container security maintenance and build packaging |
+| [Current v0.7.0 release](release-v0.7.0.md) | Integrated county research, dormant participation adapter, reporting and security |
+| [v0.6.3 release](release-v0.6.3.md) | Container security maintenance and build packaging |
 | [v0.6.2 release](release-v0.6.2.md) | Literal provider URLs for curl checks |
 | [v0.6.1 release](release-v0.6.1.md) | Host-wide provider backoff after interrupted curl transfers |
 | [v0.6.0 sixth-review release](release-v0.6.0.md) | Publication recovery, retirement ordering, worker provenance, GAC observations, extent comparisons and data freshness |

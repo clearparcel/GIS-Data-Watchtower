@@ -8,11 +8,11 @@
 
 **[Explore the live public dashboard](https://gis-watchtower.clear-parcel.com/)** · **[User guide](docs/user-guide.md)** · **[Documentation index](docs/README.md)**
 
-**Source version: v0.7.0.** Release candidate, not deployed. See the [release candidate notes](docs/release-v0.7.0.md).
+**Source version: v0.7.0.** See the [release record](docs/release-v0.7.0.md).
 
 The public dashboard, internal dashboard, county editor, attachment scanner, regular cloud worker,
-public publisher and weekly digest run **v0.6.3**, deployed November 29, 2026. See the
-[release record](docs/release-v0.6.3.md).
+public publisher and weekly digest are configured with **v0.7.0**, deployed December 8, 2026. See the
+[release record](docs/release-v0.7.0.md) for live acceptance and remaining scheduled-execution checks.
 The release includes [public destination validation](docs/county-source-monitoring.md#public-destination-checks-v051)
 for editor-enrolled source checks and the [repository review corrections](docs/review-remediation-v0.5.1.md).
 The [internal UI guide](docs/internal-dashboard-ui.md) describes attention lists, saved changes, reading-safe updates, terms filters and scoped downloads.
@@ -48,11 +48,10 @@ reviewed direct links to bounded regular checks and their public results.
 
 ## Current participation versus publication
 
-The live public dashboard displayed v0.6.3 on December 8, 2026,
-consistent with the November 29 deployment record above. That footer
-does not independently prove the version of each private service or worker.
-See [STATUS.md](STATUS.md) for merged but not released changes, including
-the December security follow-up and dormant participation adapter.
+The live public dashboard displayed v0.7.0 following the December 8, 2026
+rollout. The MnGeo participation adapter is deployed but dormant: it has not
+been enrolled, and the public participation observation remains unavailable.
+See [STATUS.md](STATUS.md) for live acceptance and scheduled execution evidence.
 
 The dated October 6 research inventory is historical; current published coverage
 comes from the live snapshot. On December 8, 2026, the MnGeo participation layer
