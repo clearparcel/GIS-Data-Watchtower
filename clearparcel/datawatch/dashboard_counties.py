@@ -68,6 +68,8 @@ def render_counties(config: dict) -> str:
         f'<div class="card"><h2>Data completeness</h2><p><strong>{coverage} of {len(counties)} counties</strong> '
         'have parcel data in the latest statewide results. Completeness measures how often standard fields contain values.</p>'
         '<p><a href="/mngac">Explore county data completeness →</a></p></div>')
+    from .county_participation import render_summary
+    participation_card = render_summary(_dashboard._participation_summary(state))
     body = f'''
 <div class="grid">
   <div class="card"><div class="muted">Minnesota counties</div><div class="metric">{len(counties)}</div><span class="subtext">Find a county below to open its data links and contacts.</span></div>
@@ -81,6 +83,7 @@ def render_counties(config: dict) -> str:
 <table id="counties"><thead><tr><th>County</th><th>Data from the county</th><th>Free statewide copy</th><th>Check status</th></tr></thead><tbody>{"".join(rows)}</tbody></table>
 <p id="counties-no-results" hidden role="status">No counties match. Try another name or check status.</p></div>
 {mngac_card}
+{participation_card}
 <details class="card profile-evidence"><summary>County checks and data age</summary>
 <div class="grid"><div class="card">{_dashboard._bar_chart([(_dashboard._friendly_status(k), v) for k, v in sorted(status_counts.items())], title="County check status")}<p class="subtext">A county is actively checked when its source check and monitoring report are recent. Older results show as overdue.</p></div>
 <div class="card">{_dashboard._bar_chart(list(age_buckets.items()), title="Age of parcel data listed by MnGeo")}<p class="subtext">Age of the county data date listed by MnGeo, separate from the Watchtower check time. {_dashboard._esc(catalog_notice)}</p></div></div>

@@ -1,5 +1,13 @@
 # Project status
 
+## December 7 container security follow-up; merged source, deployment not verified
+
+[PR #308](https://github.com/clearparcel/GIS-Data-Watchtower/pull/308) merged as `a818829522c4e002ba8d3537be02cccac402d86e`. The patch requires updated Debian OpenSSL packages and Alpine BusyBox packages; see the [dated security follow-up](docs/security-openssl-2026-12-07.md). Its exact-head CI and merged-source CI succeeded (runs [47829671394](https://github.com/clearparcel/GIS-Data-Watchtower/actions/runs/47829671394) and [47836863000](https://github.com/clearparcel/GIS-Data-Watchtower/actions/runs/47836863000)). This supersedes the earlier failed-scan status, not the need for release-specific image and production acceptance.
+
+## December 8 MnGeo participation source; dormant implementation
+
+[PR #312](https://github.com/clearparcel/GIS-Data-Watchtower/pull/312) merged as `c9d4a116ce6becfa544de4c7a894fe8df56ec22f`. All seven merged-source CI jobs passed ([48110182687](https://github.com/clearparcel/GIS-Data-Watchtower/actions/runs/48110182687)). The separate participation adapter is not enrolled or deployed; the [source terms and enrollment gate](docs/county-participation.md) remain open. No current production activation is claimed.
+
 ## v0.6.3 security release deployed November 29, 2026
 
 The dashboards, county editor, attachment scanner, regular cloud worker, public publisher and weekly digest use the security release from `0686a08491452f5d648cd8569d0dd6dbfed52492`. Zstandard, XML and OpenSSL runtime libraries were refreshed. Both actual production images passed independent scans with zero fixable high or critical findings at verification. Staging and production smoke checks passed; the first ordinary scheduled publisher execution succeeded. No monitoring schedules or invocation policies changed. See the [release record](docs/release-v0.6.3.md). Cloudflare migration PR #294 remains separate.

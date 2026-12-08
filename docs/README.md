@@ -11,6 +11,7 @@ Choose the path that matches what you want to do. For the live dashboard and a c
 | [Public user guide](user-guide.md) | Navigate the live dashboard with screenshots, interpret county results, and export findings |
 | [MN GAC standards methodology](gac-standards.md) | Understand parcel, address-point, and road-centerline field-population methodology |
 | [Parcel field population](mngac-completeness.md) | Understand the 91-field parcel comparison, Mandatory fields, and missing-value rules |
+| [County participation monitoring](county-participation.md) | Separate opt-in decisions from observed published coverage |
 | [County parcel access audit](county-parcel-data-access-audit.md) | Understand direct access, MnGeo open coverage, unresolved access, and provenance |
 | [County-direct schema audit](county-direct-gac-schema-audit.md) | Review source-specific field-name evidence and direct/statewide overlap |
 | [Provider-use compliance](data-watchtower-provider-compliance.md) | Understand provider restrictions, attribution, and conservative checking |

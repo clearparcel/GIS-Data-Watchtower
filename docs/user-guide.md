@@ -155,3 +155,7 @@ Yes. Use the [public-data correction or bug forms](https://github.com/clearparce
 - [Provider permissions and respectful monitoring](data-watchtower-provider-compliance.md)
 - [Public/private dashboard design](public-dashboard-hosting.md)
 - [Validated operational status](../STATUS.md)
+
+For the distinction between current opt-in decisions and the published parcel
+compilation, see [county participation monitoring](county-participation.md).
+That integration is a source-only candidate until separately enrolled and deployed.
