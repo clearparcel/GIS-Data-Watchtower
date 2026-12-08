@@ -103,9 +103,14 @@ December research PR as published evidence.
 
 Base: a818829522c4e002ba8d3537be02cccac402d86e. Isolated feature branch:
 feature/mngeo-participation-20261208. Implementer: ChatGPT; independent
-Claude Sonnet CLI review approved exact head
-baf0ea2366a6ba8135b13496b58a2b4a57237a31 with three nonblocking P3 notes;
-[review receipt](https://github.com/clearparcel/GIS-Data-Watchtower/pull/312#issuecomment-7524016908). The approved CCE memory revision
+Claude Sonnet CLI review approved the original [PR #312](https://github.com/clearparcel/GIS-Data-Watchtower/pull/312)
+head [baf0ea2366a6ba8135b13496b58a2b4a57237a31](https://github.com/clearparcel/GIS-Data-Watchtower/pull/312/commits/baf0ea2366a6ba8135b13496b58a2b4a57237a31)
+with three nonblocking P3 notes; [review receipt](https://github.com/clearparcel/GIS-Data-Watchtower/pull/312#issuecomment-7524016908).
+The PR was subsequently squash-merged as
+[c9d4a116ce6becfa544de4c7a894fe8df56ec22f](https://github.com/clearparcel/GIS-Data-Watchtower/commit/c9d4a116ce6becfa544de4c7a894fe8df56ec22f).
+GitHub PR metadata confirms both identities; the original reviewed head is
+not an ancestor of main merely by virtue of a squash merge. This receipt
+does not constitute independent approval of the later integrated PR #313. The approved CCE memory revision
 was not available through the connected tools; repository instructions,
 live public sources and owner-directed scope were used, without treating
 historical context as current deployment authority.
