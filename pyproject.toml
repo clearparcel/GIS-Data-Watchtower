@@ -21,7 +21,7 @@ dependencies = ["tzdata>=2025.2; platform_system == 'Windows'"]
 
 [project.optional-dependencies]
 gcs = ["google-cloud-storage>=3.0,<4"]
-pdf = ["reportlab==5.1.0"]
+pdf = ["reportlab==5.1.3"]
 pdf-test = ["pypdf==7.0.0"]
 
 [project.scripts]
