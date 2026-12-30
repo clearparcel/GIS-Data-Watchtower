@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import base64
 import hmac
+import html
 import json
+import os
 import re
 import secrets
 import socket
@@ -14,6 +16,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs
 
+from .build_info import application_identity
 from .county_attachments import CountyAttachments, MAX_ATTACHMENT_BYTES, draft_attachment_refs
 from .county_monitoring import CountyMonitoringStore, build_county_monitoring_sources
 from .county_directory_store import CountyDirectoryStore, CountyRevisionConflict, PublicationStatus
@@ -21,6 +24,8 @@ from .county_directory_seed import packaged_county_drafts
 from .county_admin_validation import editor_validation_errors
 from .county_profiles import county_identities
 from .dashboard import _BoundedThreadingHTTPServer, _dashboard_auth, _validated_content_length
+from .product import PRODUCT_NAME
+from .public_values import safe_public_url
 from .storage import LocalStorage, StorageConflictError
 
 _HOST = "127.0.0.1"
@@ -71,10 +76,31 @@ def _status_payload(status: PublicationStatus) -> dict:
     }
 
 
+_DEFAULT_BACK_URL = "https://gis-watchtower.clear-parcel.com/"
+
+
+def _resolve_back_url(back_url: str | None) -> str:
+    candidate = back_url if back_url is not None else os.environ.get("WATCHTOWER_PRIVATE_DASHBOARD_URL", "")
+    safe = safe_public_url(str(candidate).strip())
+    return safe if safe and safe.startswith("https://") else _DEFAULT_BACK_URL
+
+
+def _render_admin_html(raw: bytes, *, back_url: str) -> bytes:
+    identity = application_identity()
+    version = f"v{identity['version']}" if identity.get("version") and identity["version"] != "unknown" else "Version unavailable"
+    build = (identity.get("revision") or "")[:7] or "not recorded"
+    footer = f"{PRODUCT_NAME} · {version} · Build {build} · County information editor"
+    rendered = (raw.decode("utf-8")
+                .replace("{{BACK_URL}}", html.escape(back_url, quote=True))
+                .replace("{{FOOTER_IDENTITY}}", html.escape(footer)))
+    return rendered.encode("utf-8")
+
+
 def create_county_admin_server(store: CountyDirectoryStore, *, port: int, username: str | None = None,
                                password: str | None = None, attachments: CountyAttachments | None = None,
                                hosted_auth=None, scanner=None, monitoring_store: CountyMonitoringStore | None = None,
-                               monitoring_profiles=None, backend_errors=(), scan_wait_seconds=None):
+                               monitoring_profiles=None, backend_errors=(), scan_wait_seconds=None,
+                               back_url: str | None = None):
     if hosted_auth is None and (not username or ":" in username or not password):
         raise ValueError("County administration requires a username and password")
     if hosted_auth is not None and (username is not None or password is not None):
@@ -100,8 +126,15 @@ def create_county_admin_server(store: CountyDirectoryStore, *, port: int, userna
         raise ValueError("county administration requires available cloud/local monitoring profiles")
     counties = county_identities()
     drafts = packaged_county_drafts(counties)
-    assets = {route: (Path(__file__).with_name(name).read_bytes(), content_type)
-              for route, (name, content_type) in _ASSETS.items()}
+    resolved_back_url = _resolve_back_url(back_url)
+    assets = {
+        route: (
+            _render_admin_html(Path(__file__).with_name(name).read_bytes(), back_url=resolved_back_url)
+            if route == "/" else Path(__file__).with_name(name).read_bytes(),
+            content_type,
+        )
+        for route, (name, content_type) in _ASSETS.items()
+    }
     directory_lock = threading.Lock()
     directory_cache = {"value": None, "read_at": 0.0}
 

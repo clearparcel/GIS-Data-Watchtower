@@ -276,7 +276,7 @@ def render_public_dashboard(config: dict) -> str:
 
 <div class="section-head"><div><h2>Data sources</h2><p>Sources checked by Watchtower. One statewide source may include many counties.</p></div><span>{len(sources)} data sources · {monitoring["active"]} counties with parcel observations</span></div>
 <div class="card" id="datasets">
-  <div class="filters"><input id="q" aria-label="Search data sources" placeholder="Search data sources…"><select id="health" aria-label="Source health"><option value="">All statuses</option><option value="ok">Source responding</option><option value="warn">Needs attention</option><option value="error">Check failed</option></select></div>
+  <div class="filters"><input id="q" aria-label="Search data sources" placeholder="Search data sources…"><select id="health" aria-label="Source health"><option value="">All statuses</option><option value="attention">Needs attention (warnings &amp; failures)</option><option value="ok">Source responding</option><option value="warn">Warnings only</option><option value="error">Check failed</option></select></div>
   <table><thead><tr><th>Data source</th><th>Provided by</th><th>Status</th><th>Records</th><th>Changes</th><th>Last successful check</th></tr></thead><tbody>{"".join(rows)}</tbody></table>
 </div>
 
@@ -375,7 +375,7 @@ def render_public_dashboard(config: dict) -> str:
 }})();
 function filterRows(){{
   const q=document.getElementById('q').value.toLowerCase(),h=document.getElementById('health').value;
-  document.querySelectorAll('#datasets tbody tr').forEach(r=>{{r.hidden=!((!q||r.dataset.name.includes(q))&&(!h||r.dataset.status===h))}});
+  document.querySelectorAll('#datasets tbody tr').forEach(r=>{{const hm=!h||(h==='attention'?(r.dataset.status==='warn'||r.dataset.status==='error'):r.dataset.status===h);r.hidden=!((!q||r.dataset.name.includes(q))&&hm)}});
 }}
 document.getElementById('q').addEventListener('input',filterRows);
 document.getElementById('health').addEventListener('change',filterRows);

@@ -42,7 +42,9 @@ def _render_gac_standard(config: dict, standard_key: str, county: dict | None = 
     all_counties = _dashboard._load_counties()
     total_counties = len(all_counties)
     selector = _gac_standard_selector(standard_key, county)
-    publication = f'<p>Dashboard updated: {_dashboard._esc(profile_time(state.get("public_published_at")))}</p>'
+    updated_at = (state.get("public_published_at") if config.get("_public_mode")
+                  else (state.get("public_published_at") or state.get("generated_at")))
+    publication = f'<p>Dashboard updated: {_dashboard._esc(profile_time(updated_at))}</p>'
     _, gac_source = _dashboard._gac_source(state, standard_key)
     failed_check = (gac_source or {}).get("gac_check_status") in {"error", "unsupported"}
     failure_notice = (
@@ -266,7 +268,9 @@ def render_mngac(config: dict, standard_key: str = "parcel", *, county: str = ''
         return _render_gac_standard(config, standard_key, selected_county)
     state = _dashboard._dashboard_state(config)
     data = _dashboard._mngac_data(state)
-    publication = f'<p>Dashboard updated: {_dashboard._esc(profile_time(state.get("public_published_at")))}</p>'
+    updated_at = (state.get("public_published_at") if config.get("_public_mode")
+                  else (state.get("public_published_at") or state.get("generated_at")))
+    publication = f'<p>Dashboard updated: {_dashboard._esc(profile_time(updated_at))}</p>'
     schema = _dashboard._load_mngac_schema()
     standard = schema.get("standard") or {}
     labels = standard_field_counts(schema=schema)

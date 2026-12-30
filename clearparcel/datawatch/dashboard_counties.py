@@ -79,16 +79,16 @@ def render_counties(config: dict) -> str:
 </div>
 <div class="card"><h2>Find a county</h2>
 <p>County data may require payment even when a free statewide copy is available. Check status describes Watchtower’s checks, not data accuracy or access rights.</p>
-<div class="filters"><input id="cq" type="search" aria-label="Search counties" placeholder="Search counties…"><select id="cs" aria-label="Filter by check status"><option value="">All check statuses</option><option value="reporting:current">Actively checked</option><option value="reporting:overdue">Check overdue</option><option value="ok">Checks passing</option><option value="catalog">MnGeo listing only</option><option value="needs-source">Not currently checked</option><option value="not-configured">No source information yet</option><option value="warn">Needs attention</option><option value="error">Check failed</option><option value="paused">Paused</option><option value="awaiting-permission">Awaiting permission</option></select></div>
+<div class="filters"><input id="cq" type="search" aria-label="Search counties" placeholder="Search counties…"><select id="cs" aria-label="Filter by check status"><option value="">All check statuses</option><option value="reporting:current">Actively checked</option><option value="reporting:overdue">Check overdue</option><option value="ok">Checks passing</option><option value="attention">Needs attention (warnings &amp; failures)</option><option value="catalog">MnGeo listing only</option><option value="needs-source">Not currently checked</option><option value="not-configured">No source information yet</option><option value="warn">Warnings only</option><option value="error">Check failed</option><option value="paused">Paused</option><option value="awaiting-permission">Awaiting permission</option></select></div>
 <table id="counties"><thead><tr><th>County</th><th>Data from the county</th><th>Free statewide copy</th><th>Check status</th></tr></thead><tbody>{"".join(rows)}</tbody></table>
 <p id="counties-no-results" hidden role="status">No counties match. Try another name or check status.</p></div>
 {mngac_card}
 {participation_card}
 <details class="card profile-evidence"><summary>County checks and data age</summary>
-<div class="grid"><div class="card">{_dashboard._bar_chart([(_dashboard._friendly_status(k), v) for k, v in sorted(status_counts.items())], title="County check status")}<p class="subtext">A county is actively checked when its source check and monitoring report are recent. Older results show as overdue.</p></div>
+<div class="grid"><div class="card">{_dashboard._bar_chart([("Checks passing" if k == "ok" else _dashboard._friendly_status(k), v) for k, v in sorted(status_counts.items())], title="County check status")}<p class="subtext">A county is actively checked when its source check and monitoring report are recent (passing or failing). Checks passing counts healthy current checks separately from failures and overdue results.</p></div>
 <div class="card">{_dashboard._bar_chart(list(age_buckets.items()), title="Age of parcel data listed by MnGeo")}<p class="subtext">Age of the county data date listed by MnGeo, separate from the Watchtower check time. {_dashboard._esc(catalog_notice)}</p></div></div>
 <h3>Parcel source research</h3>{_dashboard.research_summary(profiles)}</details>
-{SCRIPT_TAG}function filterCounties(){{const q=document.getElementById('cq').value.toLowerCase(),s=document.getElementById('cs').value;let visible=0;document.querySelectorAll('#counties tbody tr').forEach(r=>{{const match=!s||(s.startsWith('reporting:')?r.dataset.reporting===s.slice(10):r.dataset.status===s),show=(!q||r.dataset.name.includes(q))&&match;r.hidden=!show;if(show)visible++}});document.getElementById('counties-no-results').hidden=visible>0}}document.getElementById('cq').addEventListener('input',filterCounties);document.getElementById('cs').addEventListener('change',filterCounties);</script>
+{SCRIPT_TAG}function filterCounties(){{const q=document.getElementById('cq').value.toLowerCase(),s=document.getElementById('cs').value;let visible=0;document.querySelectorAll('#counties tbody tr').forEach(r=>{{const match=!s||(s==='attention'?(r.dataset.status==='warn'||r.dataset.status==='error'):s.startsWith('reporting:')?r.dataset.reporting===s.slice(10):r.dataset.status===s),show=(!q||r.dataset.name.includes(q))&&match;r.hidden=!show;if(show)visible++}});document.getElementById('counties-no-results').hidden=visible>0}}document.getElementById('cq').addEventListener('input',filterCounties);document.getElementById('cs').addEventListener('change',filterCounties);</script>
 '''
     return _dashboard._layout(page_title("Minnesota county parcel data"), '<p><a href="/">← Watchtower overview</a></p>'+body, static=bool(config.get("_public_mode")), csrf_token=str(config.get("_csrf_token") or ""))
 
@@ -102,7 +102,9 @@ def render_county(config: dict, slug: str) -> str:
     research = _dashboard.load_parcel_access()
     profiles = _dashboard._county_profiles(config, state, research)
     info = _dashboard._county_status(config, county, state, profiles=profiles, research=research)
-    complete_profile = _dashboard.render_county_profile_body(profiles[slug], include_directory=False)
+    complete_profile = _dashboard.render_county_profile_body(
+        profiles[slug], include_directory=False, include_dashboard_link=False
+    )
     mngac_html = _dashboard._render_county_mngac(state, county)
     gac_summary_html = _dashboard._render_county_gac_summaries(state, county)
     parcel_access = info.get("parcel_access")

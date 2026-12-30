@@ -76,7 +76,8 @@ def _links(items: list[dict]) -> str:
             links.append(f'<a href="{_esc(url)}" target="_blank" rel="noopener">{_esc(item.get("label") or item.get("authority") or url)}</a>')
     return " · ".join(links) or "Not available"
 
-def render_county_profile_body(profile: dict, *, include_directory: bool = True) -> str:
+def render_county_profile_body(profile: dict, *, include_directory: bool = True,
+                               include_dashboard_link: bool = True) -> str:
     """Render one complete composed profile using escaped scalar values."""
     county, monitoring = profile.get("county", {}), profile.get("monitoring", {})
     access, research = profile.get("access", {}), profile.get("research", {})
@@ -112,7 +113,9 @@ def render_county_profile_body(profile: dict, *, include_directory: bool = True)
     body += _evidence_details(research.get("evidence_links") or access.get("evidence_links") or []) + '</section>'
     if profile.get("comments"):
         body += '<section><h3>Research notes</h3><details class="profile-evidence"><summary>Read detailed research notes</summary><ul>' + ''.join('<li>' + _esc(note.strip()) + '</li>' for comment in profile['comments'] for note in comment.split(' · ') if note.strip()) + '</ul></details></section>'
-    body += f'</details><p><a href="/county?slug={_esc(county.get("slug"))}">Open county dashboard →</a></p>'
+    body += '</details>'
+    if include_dashboard_link:
+        body += f'<p><a href="/county?slug={_esc(county.get("slug"))}">Open county dashboard →</a></p>'
     return '<div class="county-profile">' + body + '</div>'
 
 
@@ -206,8 +209,8 @@ def render_inline_county_panel(*, revision: str) -> str:
     """Load the existing escaped public fragment into the overview's county pane."""
     return '<span hidden data-content-revision="' + _esc(revision) + '"></span>' + r'''
 <style>
-.overview-county-explorer{align-items:stretch;grid-auto-rows:1fr}.overview-county-explorer>.card{min-width:0}#home-county-pane{display:flex;flex-direction:column;min-width:0}#home-county-profile{overflow-wrap:anywhere}
-#overview-map-pane{display:flex;flex-direction:column;padding:17px;background:#0b111b}#overview-map-pane .overview-map-content{display:flex;flex-direction:column;flex:1;min-height:0}#overview-map-pane .mngac-map{flex:1;height:0;min-height:520px;max-height:none}#overview-map-pane .overview-map-note{font-size:11px;margin:12px 0 0}.status-different{background-image:repeating-linear-gradient(135deg,transparent 0 4px,#654900 4px 5px)}.status-closed{background-image:repeating-linear-gradient(45deg,transparent 0 4px,#26303d 4px 5px),repeating-linear-gradient(135deg,transparent 0 4px,#26303d 4px 5px)}.status-unresolved{background-image:radial-gradient(#8593a6 1px,transparent 1px);background-size:5px 5px}@media(max-width:600px){#overview-map-pane .mngac-map{min-height:320px}}
+.overview-county-explorer{align-items:start}.overview-county-explorer>.card{min-width:0}#home-county-pane{display:flex;flex-direction:column;min-width:0}#home-county-profile{overflow-wrap:anywhere}
+#overview-map-pane{display:flex;flex-direction:column;padding:17px;background:#0b111b}#overview-map-pane .overview-map-content{display:flex;flex-direction:column;min-height:0}#overview-map-pane .mngac-map{flex:0 0 auto;height:auto;min-height:460px;max-height:560px}#overview-map-pane .overview-map-note{font-size:11px;margin:12px 0 0}@media(min-width:1051px){#overview-map-pane{position:sticky;top:148px}}.status-different{background-image:repeating-linear-gradient(135deg,transparent 0 4px,#654900 4px 5px)}.status-closed{background-image:repeating-linear-gradient(45deg,transparent 0 4px,#26303d 4px 5px),repeating-linear-gradient(135deg,transparent 0 4px,#26303d 4px 5px)}.status-unresolved{background-image:radial-gradient(#8593a6 1px,transparent 1px);background-size:5px 5px}@media(max-width:600px){#overview-map-pane .mngac-map{min-height:320px}}
 #home-county-profile dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #home-county-profile dl>div{min-width:0}#home-county-profile dt{font-size:12px;color:#a9b9ce}
 #home-county-profile dd{margin:4px 0;font-size:14px}

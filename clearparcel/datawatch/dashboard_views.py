@@ -207,8 +207,22 @@ def render_dashboard(config: dict, *, sources_only: bool = False) -> str:
     complexity = [(src.get("name") or sid, src.get("geometry_sample_avg_vertices")) for sid,src in sources.items() if _county_direct_parcels(sid, src) and isinstance(src.get("geometry_sample_avg_vertices"),(int,float))]
     multipart_chart=_dashboard._bar_chart(sorted(multipart,key=lambda x:x[1],reverse=True),title="Sampled parcel shapes with multiple parts or holes",suffix="%")
     complexity_chart=_dashboard._bar_chart(sorted(complexity,key=lambda x:x[1],reverse=True),title="Average parcel-shape complexity")
+    quality_cards = [
+        (county_direct, county_counts_chart),
+        (county_fields, county_fields_chart),
+        (null_ids, quality_chart),
+        (duplicate_ids, duplicate_chart),
+        (null_geometry, geometry_chart),
+        (owner_complete, owner_chart),
+        (taxpayer_complete, taxpayer_chart),
+        (site_address_complete, site_address_chart),
+        (mailing_address_complete, mailing_address_chart),
+        (multipart, multipart_chart),
+        (complexity, complexity_chart),
+    ]
+    rendered_quality = "".join(f'<div class="card">{chart}</div>' for items, chart in quality_cards if items)
     body += '<div class="section-head"><div><h2>Parcel-source quality</h2><p>Comparative quality indicators for directly monitored county parcel layers.</p></div></div>'
-    body += f'<div class="grid"><div class="card">{county_counts_chart}</div><div class="card">{county_fields_chart}</div></div><div class="grid"><div class="card">{quality_chart}</div><div class="card">{duplicate_chart}</div><div class="card">{geometry_chart}</div></div><div class="grid"><div class="card">{owner_chart}</div><div class="card">{taxpayer_chart}</div><div class="card">{site_address_chart}</div><div class="card">{mailing_address_chart}</div></div><div class="grid"><div class="card">{multipart_chart}</div><div class="card">{complexity_chart}</div></div>'
+    body += f'<div class="quality-grid">{rendered_quality or "<div class=\"card muted\">No direct parcel-source quality observations recorded yet.</div>"}</div>'
     body += "</details>"
     return _dashboard._layout(PRODUCT_NAME, body, csrf_token=str(config.get("_csrf_token") or ""))
 

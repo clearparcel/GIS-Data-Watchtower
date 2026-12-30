@@ -51,11 +51,11 @@ def navigation(standard: str, view: str, county: dict | None) -> str:
                       for c in dashboard._load_counties())
     return f'''<style>
 .gac-navigation{{margin-bottom:20px}}.gac-navigation nav{{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}}
-.gac-navigation nav a,.gac-county-form button{{padding:10px 14px;border:1px solid #33465e;border-radius:8px;background:#101925;color:#dce9fa;font:inherit;text-decoration:none;cursor:pointer}}
-.gac-navigation nav a[aria-current="page"],.gac-county-form button{{background:#1c4065;border-color:#69a6ff;color:#fff}}
-.gac-navigation a:focus-visible,.gac-county-form input:focus-visible,.gac-county-form button:focus-visible{{outline:2px solid #91bcff;outline-offset:3px}}
+.gac-navigation nav a,.gac-county-form button{{padding:10px 14px;border:1px solid var(--gac-btn-border,#33465e);border-radius:8px;background:var(--gac-btn-bg,#101925);color:var(--gac-btn-text,#dce9fa);font:inherit;text-decoration:none;cursor:pointer}}
+.gac-navigation nav a[aria-current="page"],.gac-county-form button{{background:var(--gac-btn-active-bg,#1c4065);border-color:var(--gac-btn-active-border,#69a6ff);color:var(--gac-btn-active-text,#fff)}}
+.gac-navigation a:focus-visible,.gac-county-form input:focus-visible,.gac-county-form button:focus-visible{{outline:2px solid var(--gac-focus,#91bcff);outline-offset:3px}}
 .gac-county-form{{display:flex;align-items:end;flex-wrap:wrap;gap:12px}}.gac-county-form label{{display:grid;gap:6px;flex:1;min-width:180px;max-width:420px}}
-.gac-county-form input{{width:100%;box-sizing:border-box;min-height:42px;padding:10px 12px;border:1px solid #33465e;border-radius:8px;background:#0c121d;color:#edf5ff;font:inherit}}.gac-county-form button{{min-height:42px}}
+.gac-county-form input{{width:100%;box-sizing:border-box;min-height:42px;padding:10px 12px;border:1px solid var(--gac-btn-border,#33465e);border-radius:8px;background:var(--gac-input-bg,#0c121d);color:var(--gac-input-text,#edf5ff);font:inherit}}.gac-county-form button{{min-height:42px}}
 .gac-county-heading{{margin:20px 0 12px}}.gac-county-heading h2{{margin-bottom:6px}}
 .gac-map-link:hover .mngac-county{{stroke:#fff;stroke-width:3;filter:drop-shadow(0 0 1.5px #0b111b)}}
 .gac-field-table tr[hidden]{{display:none!important}}
@@ -133,7 +133,9 @@ def render_county_results(config: dict, standard_key: str, county: dict | None) 
         if not isinstance(stats, dict):
             reason = ('This county is not represented in the current saved observation.' if data else
                       'A saved observation for this MN GAC standard is not available yet.')
-            heading = 'Not in MnGeo Open Parcels' if standard_key == 'parcel' and data else 'Statewide results unavailable'
+            heading = (('Not in MnGeo Open Parcels' if standard_key == 'parcel'
+                        else f'Not in statewide open {LABELS[standard_key]}')
+                       if data else 'Statewide results unavailable')
             qualification = 'Absence is not reported as 0%.'
             if standard_key == 'parcel':
                 qualification += ' It does not establish direct-feed noncompliance.'
@@ -206,7 +208,9 @@ def render_county_results(config: dict, standard_key: str, county: dict | None) 
     map_content = (f'<div class="gac-county-map"><h2>Interactive Minnesota county map</h2><p>{map_label}. Select a county to open its results.</p>'
                    + map_html + percentage_legend() + '</div>')
     body += f'<details><summary>Choose another county on the map</summary>{map_content}</details>{map_end}' if county else map_content
-    body += f'<p class="subtext">Dashboard updated: {esc(profile_time(state.get("public_published_at")))}</p>'
+    updated_at = (state.get("public_published_at") if config.get("_public_mode")
+                  else (state.get("public_published_at") or state.get("generated_at")))
+    body += f'<p class="subtext">Dashboard updated: {esc(profile_time(updated_at))}</p>'
     return dashboard._layout(page_title(f'Data completeness — {name + " County — " if name else ""}{LABELS[standard_key]}'), body,
                              refresh_seconds=30 if config.get('_public_mode') else 0,
                              static=bool(config.get('_public_mode')), csrf_token=str(config.get('_csrf_token') or ''))
