@@ -16810,7 +16810,7 @@
           "sources": [
             {
               "inventory_id": "roseau:county_arcgis_rest:atlas-taxparcels",
-              "name": "Roseau TaxParcels ? public Atlas (preferred candidate)",
+              "name": "Roseau TaxParcels — public Atlas (preferred candidate)",
               "authority": "county",
               "dataset_type": "ArcGIS REST parcel polygon layer",
               "layer_id": 0,
@@ -16833,7 +16833,7 @@
             },
             {
               "inventory_id": "roseau:county_arcgis_rest:parcelpolygons",
-              "name": "Roseau TaxParcels ? ParcelPolygons (secondary candidate)",
+              "name": "Roseau TaxParcels — ParcelPolygons (secondary candidate)",
               "authority": "county",
               "dataset_type": "ArcGIS REST parcel polygon layer",
               "layer_id": 0,

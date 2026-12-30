@@ -28,6 +28,12 @@ const labels = {
   unsaved:
     "Not saved in this editor yet. Review the prefilled information before saving.",
 };
+const steadyLabels = {
+  published: "Published (no unsaved changes).",
+  pending: "Saved. Public publication is still pending.",
+  unsaved:
+    "Not saved in this editor yet. Review the prefilled information before saving.",
+};
 const datasetNames = {
   parcel_polygons: "Parcel boundaries",
   road_centerlines: "Road data",
@@ -71,8 +77,12 @@ function status(text, saveText = text) {
   message.textContent = text;
   saveMessage.textContent = saveText;
 }
-function resultLabel(result) {
-  const base = labels[result.status] || "Publication status is unavailable.";
+function resultLabel(result, { saved = true } = {}) {
+  const table = saved ? labels : steadyLabels;
+  const base =
+    table[result.status] ||
+    labels[result.status] ||
+    "Publication status is unavailable.";
   if (result.monitoring_status === "pending")
     return (
       base + " Regular check setup is pending. Use Retry updates to try again."
@@ -165,6 +175,8 @@ function group(parent, title) {
 }
 function changed() {
   dirty = true;
+  apply.disabled = busy;
+  discard.disabled = busy;
   status("Unsaved changes for " + countyName() + ".");
   renderReview();
 }
@@ -196,6 +208,7 @@ function input(
   type = "text",
   field = key,
   required = false,
+  hint = "",
 ) {
   const wrapper = node("div", undefined, parent);
   const label = node("label", title + (required ? " (required)" : ""), wrapper);
@@ -214,6 +227,7 @@ function input(
     link.target = "_blank";
     link.rel = "noopener";
   }
+  if (hint) help(wrapper, hint);
   function updateLink() {
     if (link) {
       const url = publicLink(control.value);
@@ -519,6 +533,7 @@ function access() {
             "date",
             base + ".evidence_date",
             true,
+            "Use the date you checked this link.",
           );
           input(
             grid,
@@ -528,6 +543,7 @@ function access() {
             "text",
             base + ".scope",
             true,
+            "For example: county parcel boundaries, or a statewide copy.",
           );
           if (kind === "direct_rest" || kind === "direct_download") {
             selectedMethod.update_frequency ??= "";
@@ -538,17 +554,11 @@ function access() {
               "update_frequency",
               "text",
               base + ".update_frequency",
-            );
-            frequency.maxLength = 240;
-            help(
-              grid,
+              false,
               "How often the county GIS department updates this direct data, if known. This does not change Watchtower's check schedule.",
             );
+            frequency.maxLength = 240;
           }
-          help(
-            card,
-            "For example: county parcel boundaries, or a statewide copy. Use the date you checked this link.",
-          );
           if (kind === "direct_rest" || kind === "direct_download") {
             const monitor = selectedMethod.monitoring;
             const permission = (monitor.county_permission ??= {
@@ -1352,10 +1362,11 @@ function path() {
 }
 function lock(value) {
   busy = value;
+  const clean = !dirty && !pendingRequest;
   countyList.disabled = value || !counties.length;
-  apply.disabled = value;
+  apply.disabled = value || clean;
   retry.disabled = value;
-  discard.disabled = value;
+  discard.disabled = value || clean;
   document.querySelector("#review").disabled = value;
   form.setAttribute("aria-busy", String(value));
   apply.textContent = value
@@ -1368,6 +1379,8 @@ function lock(value) {
 }
 function list() {
   const term = search.value.trim().toLocaleLowerCase();
+  const clearSearch = document.querySelector("#clear-search");
+  if (clearSearch) clearSearch.disabled = !term;
   countyList.replaceChildren();
   let count = 0;
   node("option", "Choose a county…", countyList).value = "";
@@ -1456,12 +1469,13 @@ async function loadCounty(slug) {
     document.querySelector("#change-review").open = false;
     document.querySelector("#change-review").hidden = true;
     render();
-    scroller.scrollTop = 0;
+    if (scroller) scroller.scrollTop = 0;
     try {
       const result = await request(path() + "/publication");
+      const steady = resultLabel(result, { saved: false });
       status(
-        resultLabel(result),
-        result.status === "unsaved" ? "No unsaved edits." : resultLabel(result),
+        steady,
+        result.status === "unsaved" ? "No unsaved changes." : steady,
       );
       publicationState(result);
     } catch {

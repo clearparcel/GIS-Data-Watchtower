@@ -9,29 +9,35 @@ dashboard (same routes, security headers, CSP and connection limits as
 - **Synced state.** The unified aggregate and the cloud worker's history
   (``history.jsonl`` and its rotated ``history.jsonl.1``) are read from
   Watchtower storage, at most every ``WATCHTOWER_PRIVATE_SYNC_SECONDS`` (30 by
-  default), on request and in the background. A failed sync keeps serving the
-  last good copy; the first sync must succeed or the server does not start.
+  default), on request and in the background. When
+  ``WATCHTOWER_COUNTY_PUBLIC_BUCKET`` is set, the published county directory is
+  synced on the same cadence so County Editor updates stay visible internally.
+  A failed sync keeps serving the last good copy; the first state sync must
+  succeed or the server does not start.
 - **Upstream authentication.** Identity-Aware Proxy enforced on the Cloud Run
   service authenticates every request, so the server binds all interfaces
   without Basic auth. That trust is accepted only inside a Cloud Run service.
 
 Environment: ``WATCHTOWER_GCS_BUCKET`` (required), ``WATCHTOWER_GCS_PREFIX``,
 ``WATCHTOWER_AGGREGATE_OBJECT`` (default ``aggregate-state.json``),
-``WATCHTOWER_CONFIG`` (default ``/secrets/data_sources.json``), ``PORT``
-(default 8080) and ``WATCHTOWER_PRIVATE_SYNC_SECONDS``. The Provider terms view
-also reads ``WATCHTOWER_CRM_ACCESS_CLIENT_ID`` and
+``WATCHTOWER_COUNTY_PUBLIC_BUCKET`` (optional read-only published county
+directory bucket), ``WATCHTOWER_CONFIG`` (default ``/secrets/data_sources.json``),
+``PORT`` (default 8080) and ``WATCHTOWER_PRIVATE_SYNC_SECONDS``. The Provider
+terms view also reads ``WATCHTOWER_CRM_ACCESS_CLIENT_ID`` and
 ``WATCHTOWER_CRM_ACCESS_CLIENT_SECRET`` (see ``provider_terms``).
 """
 from __future__ import annotations
 
-import os
 import datetime as dt
+import os
 import tempfile
 import threading
 import time
 from pathlib import Path
 
 from . import strict_json
+from .county_admin_hosted import hosted_public_county_bucket
+from .county_directory_store import read_public_directory
 from .private_snapshot import validate_private_snapshot
 
 HISTORY_OBJECT = "history.jsonl"
@@ -122,6 +128,43 @@ class StateSync:
             self._lock.release()
 
 
+class DirectorySync:
+    """Read the published public county directory into dashboard config, rate-limited."""
+
+    def __init__(self, storage, config: dict, *, interval: float = DEFAULT_SYNC_SECONDS,
+                 clock=time.monotonic):
+        self.storage = storage
+        self.config = config
+        self.interval = max(1.0, float(interval))
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._last = None
+        self.status = {"refresh_failed": False, "last_success_at": None}
+
+    def sync(self) -> dict:
+        try:
+            directory = read_public_directory(self.storage)
+            self.config["_county_directory"] = directory
+            self.status.update(refresh_failed=False, last_success_at=dt.datetime.now(dt.UTC).isoformat())
+            return directory
+        except Exception:
+            self.status["refresh_failed"] = True
+            raise
+        finally:
+            self._last = self._clock()
+
+    def maybe_sync(self) -> None:
+        if self._last is not None and self._clock() - self._last < self.interval:
+            return
+        if not self._lock.acquire(blocking=False):
+            return
+        try:
+            if self._last is None or self._clock() - self._last >= self.interval:
+                self.sync()
+        finally:
+            self._lock.release()
+
+
 def _sync_seconds(environ) -> float:
     try:
         value = float(environ.get("WATCHTOWER_PRIVATE_SYNC_SECONDS", DEFAULT_SYNC_SECONDS))
@@ -130,7 +173,7 @@ def _sync_seconds(environ) -> float:
     return min(max(value, 5.0), 3600.0)
 
 
-def prepare_private_dashboard(environ=None, *, storage=None, workdir: Path | None = None):
+def prepare_private_dashboard(environ=None, *, storage=None, directory_storage=None, workdir: Path | None = None):
     """Build (config, StateSync, port) from the environment; performs the first sync."""
     from clearparcel.datawatch.watch import load_config
     environ = os.environ if environ is None else environ
@@ -144,9 +187,10 @@ def prepare_private_dashboard(environ=None, *, storage=None, workdir: Path | Non
     root = Path(workdir) if workdir is not None else Path(tempfile.mkdtemp(prefix="watchtower-private-"))
     aggregate_path = root / "aggregate-state.json"
     history_path = root / HISTORY_OBJECT
+    interval = _sync_seconds(environ)
     sync = StateSync(storage, {aggregate_object: aggregate_path, HISTORY_OBJECT: history_path,
                                HISTORY_ARCHIVE_OBJECT: root / HISTORY_ARCHIVE_OBJECT},
-                     interval=_sync_seconds(environ), required=(aggregate_object,))
+                     interval=interval, required=(aggregate_object,))
     sync.sync()
     config = load_config(Path(environ.get("WATCHTOWER_CONFIG", "/secrets/data_sources.json")))
     config["aggregate_state_file"] = str(aggregate_path)
@@ -154,6 +198,19 @@ def prepare_private_dashboard(environ=None, *, storage=None, workdir: Path | Non
     # Never let a registry path point the hosted server at another local state file.
     config["state_file"] = str(root / "unused-state.json")
     config["_sync_status"] = sync.status
+    if directory_storage is None:
+        county_bucket = hosted_public_county_bucket(environ)
+        if county_bucket is not None:
+            from clearparcel.datawatch.storage import GCSStorage
+            directory_storage = GCSStorage(county_bucket)
+    if directory_storage is not None:
+        directory_sync = DirectorySync(directory_storage, config, interval=interval)
+        config["_county_directory"] = {}
+        config["_directory_sync"] = directory_sync
+        try:
+            directory_sync.sync()
+        except Exception:  # noqa: BLE001 - keep starting with fallback research if directory read fails
+            pass
     # CRM terms status (#185): read-only, cached locally, refreshed in the background.
     from clearparcel.datawatch.provider_terms import cache_from_env
     config["_terms_cache"] = cache_from_env(environ, cache_path=root / "provider-terms.json")
@@ -164,6 +221,12 @@ def prepare_private_dashboard(environ=None, *, storage=None, workdir: Path | Non
 def serve_private_from_env() -> None:
     from clearparcel.datawatch.dashboard import serve
     config, sync, port = prepare_private_dashboard()
+    directory_sync = config.get("_directory_sync")
+
+    def sync_all():
+        sync.maybe_sync()
+        if directory_sync is not None:
+            directory_sync.maybe_sync()
 
     def background():
         while True:
@@ -172,6 +235,11 @@ def serve_private_from_env() -> None:
                 sync.maybe_sync()
             except Exception:  # noqa: BLE001 - keep serving the last good copy
                 pass
+            if directory_sync is not None:
+                try:
+                    directory_sync.maybe_sync()
+                except Exception:  # noqa: BLE001 - keep serving the last good copy
+                    pass
 
     threading.Thread(target=background, name="watchtower-private-sync", daemon=True).start()
     terms = config.get("_terms_cache")
@@ -181,13 +249,13 @@ def serve_private_from_env() -> None:
             while True:
                 try:
                     terms.maybe_refresh()
-                except Exception:  # noqa: BLE001 - keep the last good copy
+                except Exception:  # noqa: BLE001 - keep serving the last good copy
                     pass
                 time.sleep(60)
 
         threading.Thread(target=terms_background, name="watchtower-terms-sync", daemon=True).start()
-    serve(config, host="0.0.0.0", port=port, read_only=True, before_request=sync.maybe_sync,
+    serve(config, host="0.0.0.0", port=port, read_only=True, before_request=sync_all,
           trusted_frontend="cloud-run-iap")
 
 
-__all__ = ["StateSync", "prepare_private_dashboard", "serve_private_from_env"]
+__all__ = ["DirectorySync", "StateSync", "prepare_private_dashboard", "serve_private_from_env"]

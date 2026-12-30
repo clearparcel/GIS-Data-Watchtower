@@ -7,7 +7,7 @@
   <script src="/county-admin.js" defer></script>
   <a class="skip" href="#county-title">Skip to county details</a>
   <header>
-    <a href="https://gis-watchtower.clear-parcel.com/">← Back to Watchtower</a>
+    <a href="{{BACK_URL}}">← Back to Watchtower</a>
     <h1>County information editor</h1>
     <p>
       Manage public contacts, data access and policy, with private
@@ -29,9 +29,9 @@
         <input
           type="search"
           id="county-search"
-          placeholder="Search counties…"
+          placeholder="Search county, contact, or email…"
         />
-        <button type="button" id="clear-search">Clear search</button>
+        <button type="button" id="clear-search" disabled>Clear search</button>
         <p id="county-results" role="status">Loading counties…</p>
         <button type="button" id="refresh-directory">
           Refresh county list
@@ -89,9 +89,9 @@
             private.
           </p>
           <div class="action-buttons">
-            <button type="submit" id="apply">Save changes</button>
+            <button type="submit" id="apply" disabled>Save changes</button>
             <button type="button" id="review">Review changes</button>
-            <button type="button" id="discard">Discard unsaved changes</button>
+            <button type="button" id="discard" disabled>Discard unsaved changes</button>
             <button type="button" id="retry" hidden>Retry publication</button>
           </div>
           <details id="change-review" hidden>
@@ -102,4 +102,5 @@
       </form>
     </section>
   </main>
+  <footer class="admin-footer">{{FOOTER_IDENTITY}}</footer>
 </html>

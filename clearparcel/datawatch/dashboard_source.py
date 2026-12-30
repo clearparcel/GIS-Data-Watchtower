@@ -85,17 +85,24 @@ def render_source(config: dict, source_id: str) -> str:
                       "paused": "This source is paused. It is not a failed provider check.",
                       "awaiting-permission": "A check is awaiting permission. Access links do not grant monitoring approval."}[result]
         issue = f'<section class="card source-issue {dashboard._status_class(result)}" id="source-status"><h2>{esc(result_label)}</h2><p>{esc(_safe_diagnostic(reason))}</p><a href="/alerts">View the attention list</a></section>'
-    count = measurement(src.get("feature_count"), missing="Unavailable")
+    retained_count_entry = None
+    if measurement(src.get("feature_count"), missing="") == "":
+        retained_count_entry = next(
+            (x for x in reversed(hist) if measurement(x.get("feature_count"), missing="") != ""),
+            None,
+        )
+    count_source = retained_count_entry if retained_count_entry is not None else src
+    count = measurement(count_source.get("feature_count"), missing="Unavailable")
     success_count = sum(x.get("status") == "ok" for x in hist)
     reliability = measurement(stats.get("success_rate"), "%", missing="Not enough history")
     data_age = {"current": "Within expected update interval", "stale": "Publisher data may be old", "unknown": "Publisher update time unavailable"}[fresh["state"]]
-    record_card = f'<div class="card"><div class="muted">Last known record count</div><div class="metric">{esc(count)}</div><span class="subtext">Retained count; its observation time is shown below. The latest attempt may be newer.</span></div>' if type(src.get("feature_count")) in (int, float) or category in {"Parcels", "Roads", "Addresses", "Flood", "Wetlands"} else ''
-    count_observed = f'<dt>Record count observed</dt><dd>{compact_time(record_count_time(src))}</dd>' if record_card else ''
+    record_card = f'<div class="card"><div class="muted">Last known record count</div><div class="metric">{esc(count)}</div><span class="subtext">Retained count; its observation time is shown below. The latest attempt may be newer.</span></div>' if type(count_source.get("feature_count")) in (int, float) or category in {"Parcels", "Roads", "Addresses", "Flood", "Wetlands"} else ''
+    count_observed = f'<dt>Record count observed</dt><dd>{compact_time(record_count_time(count_source))}</dd>' if record_card else ''
     body = f'''<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Overview</a> / <a href="/sources">Data sources</a> / {esc(src.get("name") or source_id)}</nav>
 <h2>{esc(src.get("name") or source_id)}</h2>{issue}
 <div class="grid primary-grid"><div class="card"><div class="muted">Latest check result</div><div class="metric {dashboard._status_class(result)}">{esc(result_label)}</div><p class="subtext">{esc(check_timing(src))}</p></div>
 {record_card}<div class="card"><div class="muted">Recent observations passed</div><div class="metric">{esc(reliability)}</div><span class="subtext">{success_count} of {len(hist)} retained observations passed. This is not a service guarantee.</span></div>
-<div class="card"><div class="muted">Last change detected</div><strong>{compact_time(stats.get("last_change"))}</strong><p class="subtext">Detected by Watchtower; separate from the provider’s update date.</p></div></div>
+<div class="card"><div class="muted">Last change detected</div><div class="metric" style="font-size:20px">{compact_time(stats.get("last_change"))}</div><p class="subtext">Detected by Watchtower; separate from the provider’s update date.</p></div></div>
 <section class="card"><h2>Source and timing</h2><dl class="definition-list">
 <dt>Provided by</dt><dd>{esc(meta.get("provider") or src.get("provider") or "Unavailable")}</dd><dt>Data type</dt><dd>{esc(category)}</dd>
 {count_observed}<dt>Latest check attempt</dt><dd>{compact_time(src.get("checked_at"))}</dd><dt>Last successful check</dt><dd>{compact_time(src.get("last_success_at"))}</dd>

@@ -118,6 +118,12 @@ def _history_stats(entries: list[dict]) -> dict:
     }
 
 
+def _format_sparkline_number(value: float, *, unit: str = "") -> str:
+    if unit in ("records", "sources") or (abs(value) >= 1000 and value.is_integer()):
+        return f"{int(round(value)):,}"
+    return str(round(value, 2))
+
+
 def _svg_sparkline(values: list[float | int | None], *, width: int = 300, height: int = 72,
                    label: str = "Trend across retained observations", unit: str = "") -> str:
     clean = []
@@ -135,7 +141,7 @@ def _svg_sparkline(values: list[float | int | None], *, width: int = 300, height
     vals = [v for _, v in clean]
     lo, hi = min(vals), max(vals)
     if hi == lo:
-        return f'<div class="flat-note">No change across {len(clean)} retained observations <strong>({_esc(round(lo,2))}{" " + _esc(unit) if unit else ""})</strong>.</div>'
+        return f'<div class="flat-note">No change across {len(clean)} retained observations <strong>({_esc(_format_sparkline_number(lo, unit=unit))}{" " + _esc(unit) if unit else ""})</strong>.</div>'
     span = hi - lo
     denom = max(1, len(values) - 1)
     segments, segment, previous_index = [], [], -2
@@ -156,7 +162,7 @@ def _svg_sparkline(values: list[float | int | None], *, width: int = 300, height
             points = " ".join(f"{x:.1f},{y:.1f}" for x, y in segment)
             shapes.append(f'<polyline points="{points}" fill="none" stroke="currentColor" stroke-width="2"/>')
     return (f'<svg class="spark" viewBox="0 0 {width} {height}" role="img" aria-label="{_esc(label)}">'
-            + ''.join(shapes) + f'</svg><div class="chart-range">{_esc(round(lo,2))} – {_esc(round(hi,2))}{" " + _esc(unit) if unit else ""}</div>')
+            + ''.join(shapes) + f'</svg><div class="chart-range">{_esc(_format_sparkline_number(lo, unit=unit))} – {_esc(_format_sparkline_number(hi, unit=unit))}{" " + _esc(unit) if unit else ""}</div>')
 
 
 
@@ -491,13 +497,21 @@ def _format_arcgis_date(value) -> str:
     return day.isoformat() if day else "—"
 
 
+def _format_bar_value(value: float | int) -> str:
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, int) or (isinstance(value, float) and value.is_integer()):
+        return f"{int(round(value)):,}"
+    return f"{value:,.1f}"
+
+
 def _bar_chart(items: list[tuple[str, float]], *, title: str, suffix: str = "") -> str:
-    items = [(label, value) for label, value in items if isinstance(value, (int, float))]
+    items = [(label, value) for label, value in items if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)]
     if not items:
-        return '<div class="muted">Not enough data yet</div>'
+        return f'<h3>{_esc(title)}</h3><div class="muted">Not enough data yet</div>'
     peak = max(abs(v) for _, v in items) or 1
     rows = "".join(
-        f'<div class="bar-row"><span>{_esc(label)}</span><div class="bar-track"><i style="width:{min(100,abs(value)/peak*100):.1f}%"></i></div><strong>{_esc(round(value,1))}{_esc(suffix)}</strong></div>'
+        f'<div class="bar-row"><span>{_esc(label)}</span><div class="bar-track"><i style="width:{min(100,abs(value)/peak*100):.1f}%"></i></div><strong>{_esc(_format_bar_value(value))}{_esc(suffix)}</strong></div>'
         for label, value in items
     )
     return f'<h3>{_esc(title)}</h3><div class="bars">{rows}</div>'

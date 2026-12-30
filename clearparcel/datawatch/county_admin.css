@@ -11,7 +11,7 @@
 }
 body {
   margin: 0;
-  height: 100dvh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -76,7 +76,7 @@ main {
   gap: 1.25rem;
   padding: 1.25rem clamp(1rem, 3vw, 3rem);
   flex: 1;
-  min-height: 0;
+  align-items: start;
 }
 aside,
 .workspace {
@@ -86,16 +86,16 @@ aside,
   min-width: 0;
 }
 aside {
+  position: sticky;
+  top: 1rem;
   align-self: start;
-  max-height: 100%;
+  max-height: calc(100dvh - 2rem);
   overflow: auto;
   padding: 1rem;
 }
 .workspace {
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
 }
 .county-heading {
   padding: 1rem 1.25rem 0.65rem;
@@ -132,31 +132,36 @@ aside {
   display: none !important;
 }
 .editor-scroll {
-  overflow: auto;
-  min-height: 0;
   padding: 1.25rem;
   scroll-padding: 1rem;
-  overscroll-behavior: contain;
 }
 .editor-scroll:focus {
   outline-offset: -3px;
 }
 .actions {
-  flex: none;
-  padding: 0.75rem 1.25rem;
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  padding: 0.7rem 1.25rem;
   border-top: 1px solid #c3d0db;
+  border-radius: 0 0 0.6rem 0.6rem;
   background: #f8fafb;
-  max-height: 42%;
-  overflow: auto;
-  box-shadow: 0 -3px 8px #142e430a;
+  box-shadow: 0 -4px 12px #142e4312;
+}
+.actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 1rem;
 }
 #save-status {
   font-weight: 650;
-  margin: 0 0 0.3rem;
+  margin: 0 0 0.15rem;
 }
 .save-help {
   font-size: 0.85rem;
-  margin: 0.25rem 0 0.6rem;
+  margin: 0 0 0.5rem;
   color: #405468;
 }
 .action-buttons {
@@ -165,12 +170,24 @@ aside {
   flex-wrap: wrap;
 }
 .actions details {
-  margin: 0.65rem 0 0;
-  padding: 0;
-  border: 0;
+  margin: 0.6rem 0 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #c3d0db;
+  border-radius: 0.4rem;
+  background: white;
+  max-height: 40dvh;
+  overflow: auto;
 }
 .actions details > summary {
   font-size: 0.9rem;
+  font-weight: 600;
+}
+.admin-footer {
+  padding: 0.75rem clamp(1rem, 3vw, 3rem) 1.15rem;
+  color: #405468;
+  font-size: 0.85rem;
+  border-top: 1px solid #d5dfe6;
+  background: #f4f7f9;
 }
 label {
   display: block;
@@ -188,6 +205,13 @@ select {
   border-radius: 0.3rem;
   background: white;
   color: inherit;
+}
+select:not([multiple]):not([size]),
+select[size="1"] {
+  min-height: 2.5rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 textarea {
   min-height: 5rem;
@@ -388,13 +412,14 @@ legend {
   }
   main {
     grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(0, 1fr);
     padding: 0.6rem;
     gap: 0.6rem;
   }
   aside {
-    padding: 0.6rem;
-    max-height: 12rem;
+    position: static;
+    padding: 0.75rem;
+    max-height: none;
+    overflow: visible;
     display: block;
   }
   #counties {
@@ -404,8 +429,8 @@ legend {
     margin: 0.4rem 0;
   }
   aside > .county-search[open] {
-    max-height: 7rem;
-    overflow: auto;
+    max-height: none;
+    overflow: visible;
   }
   #county-results {
     margin: 0.25rem 0;
@@ -432,7 +457,6 @@ legend {
   }
   .actions {
     padding: 0.6rem 0.8rem;
-    max-height: 45%;
   }
   .save-help {
     font-size: 0.8rem;
@@ -452,16 +476,8 @@ legend {
   header p {
     display: none;
   }
-  .county-heading #status {
-    font-size: 0.8rem;
-    max-height: 2.5rem;
-    overflow: auto;
-  }
   .save-help {
     display: none;
-  }
-  .actions {
-    max-height: 48%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
