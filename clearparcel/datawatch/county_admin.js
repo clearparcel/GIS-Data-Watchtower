@@ -81,6 +81,8 @@ function resultLabel(result, { saved = true } = {}) {
   let base =
     (!saved && dirty && result.status === "published" &&
       "Saved record published. Your edits are still unsaved.") ||
+    (!saved && result.status === "published" && !Number.isInteger(result.revision) &&
+      "Saved record published. Reopen the county to verify the version shown.") ||
     table[result.status] ||
     labels[result.status] ||
     "Publication status is unavailable.";
@@ -1432,6 +1434,9 @@ async function refreshDirectory() {
   countyList.disabled = busy;
   return directory;
 }
+function revisionChanged(result) {
+  return Number.isInteger(result.revision) && result.revision !== revision;
+}
 function publicationState(result) {
   const needsRetry =
     result.status === "pending" ||
@@ -1482,7 +1487,7 @@ async function loadCounty(slug) {
     try {
       const result = await request(path() + "/publication");
       if (result.code !== 200) throw Error("Publication status unavailable");
-      if (Number.isInteger(result.revision) && result.revision !== revision) {
+      if (revisionChanged(result)) {
         status("The county changed during loading. Reopen it to see the latest saved record.");
         retry.hidden = true;
       } else {
@@ -1515,6 +1520,18 @@ async function retryPublication() {
     const result = await request(path() + "/publication", {});
     if (![200, 202].includes(result.code))
       throw Error("Publication status is unavailable. Check the saved county before retrying.");
+    if (revisionChanged(result)) {
+      // The retry used the latest saved record. Keep this form and its
+      // original revision together so a later save still detects conflicts.
+      retry.hidden = true;
+      status(
+        dirty
+          ? "The county changed. Your unsaved edits are still here. Compare them with the latest saved record before reloading."
+          : "The county changed. Reopen it to see the latest saved record.",
+      );
+      if (dirty) await showConflict();
+      return;
+    }
     status(resultLabel(result, { saved: false }));
     publicationState(result);
   } catch (error) {

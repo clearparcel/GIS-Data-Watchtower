@@ -18,6 +18,12 @@ applied. Stops block delayed enrollment even when the county has no registry
 entry yet. An interrupted save now prompts the editor to recover that save
 before retrying regular checks.
 
+When a manual retry returns a different revision, the editor warns that
+the displayed form is stale. It preserves unsaved edits and offers a comparison
+with the latest saved record.
+See the synthetic retry message [before](images/v073-revision-before.png)
+and [after](images/v073-revision-after.png) this change.
+
 Compare the editor [before](images/v073-retry-before.png) and
 [after](images/v073-retry-after.png) the fix for a pending publication
 followed by a private-only save. Both views use synthetic data.

@@ -65,7 +65,10 @@ If a save may be incomplete, let other active saves finish. Use **Retry save**
 if the original request is still available. Otherwise reopen the county,
 compare the saved record with your intended changes and resubmit them.
 **Retry publication** alone cannot finish an interrupted private save.
-If the county changes during loading, reopen it before editing.
+If the county changes during loading or a manual retry, reopen it to see the
+latest saved record. A retry can publish a newer save while your form still
+shows the earlier revision. If you have unsaved edits, compare them with
+the latest saved record before reloading.
 
 If another editor changed the record, the local draft stays in the form.
 Compare it with the latest saved values. **Download my edits (private text)**

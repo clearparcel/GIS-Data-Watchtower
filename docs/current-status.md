@@ -7,6 +7,7 @@
 The [v0.7.3 candidate](release-v0.7.3.md) makes County Editor status checks read-only, requires explicit retries, reports private dashboard directory sync failures and prevents single-county writes from recreating either shared object. New environments need both objects initialized before use. Production remains on v0.7.2 pending separate approval.
 
 [PR #322](https://github.com/clearparcel/GIS-Data-Watchtower/pull/322) also protects monitoring removals during competing saves and delayed enrollment, checks both statuses against one saved revision, preserves outstanding publication retries and distinguishes incomplete saves from synchronization failures.
+Manual retries warn when the displayed county revision has changed and preserve unsaved edits for comparison.
 
 ## v0.7.2 coordinated UI, private parity, and CI deployment, December 30, 2026
 

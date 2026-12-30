@@ -300,7 +300,7 @@ class CountyEditorAndCiHardeningTests(unittest.TestCase):
         script = r"""
 const assert = require('node:assert/strict'), vm = require('node:vm');
 const nodes = new Map(), timers = [], posts = [];
-let publication = {status: 'published', monitoring_source_count: 1};
+let publication = {status: 'published', revision: 1, monitoring_source_count: 1};
 function makeNode(key = '') {
   return {
     key, disabled: false, hidden: false, value: '', textContent: '', children: [], dataset: {}, files: [], scrollTop: 0,
@@ -344,8 +344,9 @@ vm.runInContext(SOURCE, sandbox);
     for (const run of timers.splice(0)) await run();
     assert.equal(posts.length, 0);
     assert.equal(nodes.get('#retry').hidden, false);
-    publication = {status: 'published', monitoring_status: 'current'};
+    publication = {status: 'published', revision: 1, monitoring_status: 'current'};
     await nodes.get('#retry').click();
+    assert.match(nodes.get('#status').textContent, /Published \(no unsaved changes\)/);
     assert.deepEqual(posts.splice(0), ['/api/counties/aitkin/publication']);
     assert.equal(nodes.get('#retry').hidden, true);
   }
