@@ -8,11 +8,7 @@
 
 **[Explore the live public dashboard](https://gis-watchtower.clear-parcel.com/)** · **[User guide](docs/user-guide.md)** · **[Documentation index](docs/README.md)**
 
-**Source version: v0.7.2.** UI, private county-directory parity, and CI hardening candidate, not yet deployed. See the [v0.7.2 candidate notes](docs/release-v0.7.2.md).
-
-The public dashboard, internal dashboard, county editor, attachment scanner, regular cloud worker,
-public publisher and weekly digest run **v0.7.1**, deployed December 30, 2026. See the
-[v0.7.1 release record](docs/release-v0.7.1.md).
+**Source version: v0.7.2.** Deployed December 30, 2026 across the public dashboard, internal dashboard, county editor, attachment scanner, regular cloud worker, public publisher and weekly digest. See the [v0.7.2 release record](docs/release-v0.7.2.md).
 The release includes [public destination validation](docs/county-source-monitoring.md#public-destination-checks-v051)
 for editor-enrolled source checks and the [repository review corrections](docs/review-remediation-v0.5.1.md).
 The [internal UI guide](docs/internal-dashboard-ui.md) describes attention lists, saved changes, reading-safe updates, terms filters and scoped downloads.
@@ -48,8 +44,9 @@ reviewed direct links to bounded regular checks and their public results.
 
 ## Current participation versus publication
 
-The live public dashboard displays **v0.7.1** following the December 30, 2026
-security maintenance rollout (building on the December 8, 2026 v0.7.0 release).
+The live public dashboard displays **v0.7.2** following the December 30, 2026
+UI, private-parity, and CI hardening rollout (building on the v0.7.1 security
+maintenance release and December 8, 2026 v0.7.0 release).
 The MnGeo participation adapter is deployed but dormant: it has not been
 enrolled, and the public participation observation remains unavailable.
 See [STATUS.md](STATUS.md) for live acceptance and scheduled execution evidence.
