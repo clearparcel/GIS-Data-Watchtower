@@ -4,7 +4,7 @@
 
 **Audience:** Minnesota county and municipal staff, GIS practitioners, researchers, and other people exploring publicly available geospatial data.
 
-**Screenshots:** Captured from the public dashboard running **v0.5.4** on **November 18, 2026**. Source counts, timestamps and measurements change with each check. Earlier captures from October 12, 2026 are kept in [`images/archive/2026-10-12/`](images/archive/2026-10-12/) for reference.
+**Screenshots:** Captured from the public dashboard running **v0.7.1** on **December 30, 2026**. Source counts, timestamps and measurements change with each check. Earlier captures are kept in [`images/archive/2026-11-18/`](images/archive/2026-11-18/) (v0.5.4) and [`images/archive/2026-10-12/`](images/archive/2026-10-12/) for reference.
 
 ## Before you begin
 
@@ -158,4 +158,4 @@ Yes. Use the [public-data correction or bug forms](https://github.com/clearparce
 
 For the distinction between current opt-in decisions and the published parcel
 compilation, see [county participation monitoring](county-participation.md).
-That integration is a source-only candidate until separately enrolled and deployed.
+The participation adapter is deployed in v0.7.1 but remains dormant until separately enrolled.
