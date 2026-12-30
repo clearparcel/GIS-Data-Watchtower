@@ -362,7 +362,7 @@ County-direct results for the original 35 audited counties:
 - **0 No direct parcel dataset verified**
 
 The earlier review identified **13 county-direct machine-readable parcel candidates**. Its bounded
-validation request from GERTKEN-PC returned HTTP 200 for all 13 candidates. After the Brown
+validation request from the designated operational workstation returned HTTP 200 for all 13 candidates. After the Brown
 product-policy correction, **12** retain a usable direct-source research assessment. This confirms
 reachability only; it does not add those candidate sources to the deployment registry or enable
 additional provider polling.
