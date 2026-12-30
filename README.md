@@ -8,11 +8,7 @@
 
 **[Explore the live public dashboard](https://gis-watchtower.clear-parcel.com/)** · **[User guide](docs/user-guide.md)** · **[Documentation index](docs/README.md)**
 
-**Source version: v0.7.1.** Security maintenance release candidate, not yet deployed. See the [v0.7.1 candidate notes](docs/release-v0.7.1.md).
-
-The public dashboard, internal dashboard, county editor, attachment scanner, regular cloud worker,
-public publisher and weekly digest run **v0.7.0**, deployed December 8, 2026. See the
-[release record](docs/release-v0.7.0.md).
+**Source version: v0.7.1.** Deployed December 30, 2026 across the public dashboard, internal dashboard, county editor, attachment scanner, regular cloud worker, public publisher and weekly digest. See the [v0.7.1 release record](docs/release-v0.7.1.md).
 The release includes [public destination validation](docs/county-source-monitoring.md#public-destination-checks-v051)
 for editor-enrolled source checks and the [repository review corrections](docs/review-remediation-v0.5.1.md).
 The [internal UI guide](docs/internal-dashboard-ui.md) describes attention lists, saved changes, reading-safe updates, terms filters and scoped downloads.
@@ -44,13 +40,14 @@ reviewed direct links to bounded regular checks and their public results.
 
 ![Live Watchtower overview with source health, county coverage, and a Minnesota county map](docs/images/watchtower-overview.png)
 
-*Actual public dashboard (v0.5.4), captured November 18, 2026. Counts, check times, and field-population percentages change as new observations arrive.*
+*Actual public dashboard (v0.7.1), captured December 30, 2026. Counts, check times, and field-population percentages change as new observations arrive.*
 
 ## Current participation versus publication
 
-The live public dashboard displays **v0.7.0** following the December 8, 2026
-rollout. The MnGeo participation adapter is deployed but dormant: it has not
-been enrolled, and the public participation observation remains unavailable.
+The live public dashboard displays **v0.7.1** following the December 30, 2026
+security maintenance rollout (building on the December 8, 2026 v0.7.0 release).
+The MnGeo participation adapter is deployed but dormant: it has not been
+enrolled, and the public participation observation remains unavailable.
 See [STATUS.md](STATUS.md) for live acceptance and scheduled execution evidence.
 
 The dated October 6 research inventory is historical; current published coverage
@@ -96,7 +93,7 @@ See the [illustrated public user guide](docs/user-guide.md) for step-by-step ins
 
 ![Live public dashboard with Olmsted County selected and separate monitoring and field-population evidence](docs/images/watchtower-county.png)
 
-*County selection on the public dashboard (v0.5.4), captured November 18, 2026. Direct-feed observations are not county-wide compliance findings.*
+*County selection on the public dashboard (v0.7.1), captured December 30, 2026. Direct-feed observations are not county-wide compliance findings.*
 
 ## Data, freshness, and responsible use
 
