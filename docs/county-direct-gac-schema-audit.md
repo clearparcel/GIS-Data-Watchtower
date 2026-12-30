@@ -1,6 +1,6 @@
 # County-direct coverage and MN GAC transfer schemas
 
-Verified 2026-10-10 on GERTKEN-PC. County-direct inventory is the saved October 9 public observation; statewide membership was checked live at 21:11 CDT on October 10.
+Verified 2026-10-10 on the designated operational workstation. County-direct inventory is the saved October 9 public observation; statewide membership was checked live at 21:11 CDT on October 10.
 
 ## Coverage
 

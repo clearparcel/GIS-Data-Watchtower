@@ -69,7 +69,7 @@ and [county migration](archive/county-cloud-migration-2026-10-08.md). PostHog re
 dormant pending Issue #50.
 
 On October 10 at 22:20 CDT, explicit user approval retired the legacy
-GERTKEN-PC `ClearParcel Data Watchtower Daily` scheduled task and its active
+workstation `ClearParcel Data Watchtower Daily` scheduled task and its active
 `ClearParcel_Tools` launcher. No legacy poller remained running. The passive
 Validation Capture task is retained. This removal created no replacement cloud
 provider schedule and changed no source registry, publisher or aggregate worker

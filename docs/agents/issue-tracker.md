@@ -16,7 +16,7 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 ## Repo-specific rules
 
 - **Issues are public.** This repository is public, so issue and PR titles, bodies, and comments follow the same rule as commits in `AGENTS.md`: no credentials, tokens, Secret Manager values, private source registries, private configuration, or personal/client/financial information. Use synthetic examples.
-- **No GraphQL in Claude cloud sessions.** Those sessions reject GitHub GraphQL with HTTP 403, and `gh issue list`, `gh issue view`, `gh issue create`, `gh issue edit`, and `gh pr create` depend on it. When that happens, use the REST equivalents (on GERTKEN-PC the normal commands work):
+- **No GraphQL in Claude cloud sessions.** Those sessions reject GitHub GraphQL with HTTP 403, and `gh issue list`, `gh issue view`, `gh issue create`, `gh issue edit`, and `gh pr create` depend on it. When that happens, use the REST equivalents (on the designated operational workstation the normal commands work):
   - List: `gh api "repos/{owner}/{repo}/issues?state=open&per_page=100" --jq '[.[] | select(.pull_request | not) | {number, title, body, labels: [.labels[].name]}]'` (add `&labels=<name>` to filter)
   - Read: `gh api repos/{owner}/{repo}/issues/<n>` and `gh api repos/{owner}/{repo}/issues/<n>/comments --jq '.[].body'`
   - Create: `gh api repos/{owner}/{repo}/issues -f title="..." -f body="..."` (add `-f "labels[]=<name>"` per label)
