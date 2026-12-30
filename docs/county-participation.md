@@ -1,6 +1,6 @@
 # County participation monitoring
 
-Merged dormant source functionality (PR #312); not enrolled or deployed. The public experience
+Merged dormant source functionality (PR #312); deployed in v0.7.0 on December 8, 2026, but not enrolled. The production registry and public unavailable state were verified after rollout. The public experience
 [Data Availability and Opt-In Status for Minnesota Counties](https://experience.arcgis.com/experience/edab1eeaa70b42cfb188530579c20fa9/)
 uses [feature layer 0](https://services.arcgis.com/9OIuDHbyhmH91RfZ/arcgis/rest/services/county_opendata_ExportFeatures/FeatureServer/0)
 (ArcGIS item 64feaa6c8a98486695d5fbb64c6c56e3).
@@ -20,7 +20,7 @@ reported 60. The Meeker opt-in date is unknown; opt-in is not publication.
 The October 6 committed parcel-access inventory records the then-published
 59 counties. Keep dated evidence; do not overwrite county-direct policies,
 monitoring permissions or publication flags from participation alone.
-December county research changes from PRs #304-307 and #309-311 were integrated through merged PR #313; no publication or production deployment is inferred.
+December county research changes from PRs #304-307 and #309-311 were integrated through merged PR #313 and the v0.7.0 application was deployed on December 8. Research entries and participation opt-ins do not imply new source enrollment or fresh provider observations.
 
 ## Enrollment gate
 

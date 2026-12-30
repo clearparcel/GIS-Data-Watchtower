@@ -1,12 +1,12 @@
-# Resolved 2026-10-07 for the Watchtower runtime.
+# Resolved 2026-12-30 for the Watchtower runtime.
 # Refresh deliberately when dependencies are upgraded; CI installs through this file.
-google-cloud-storage==3.17.1
+google-cloud-storage==3.17.3
 google-api-core==2.44.0
-google-auth==2.62.1
+google-auth==2.63.3
 google-cloud-core==2.8.0
 google-crc32c==1.9.0
 google-resumable-media==2.11.0
-googleapis-common-protos==1.75.5
+googleapis-common-protos==1.76.0
 opentelemetry-api==1.45.2
 proto-plus==1.29.0
 protobuf==7.36.2
@@ -14,7 +14,7 @@ requests==2.34.2
 charset-normalizer==3.5.2
 idna==3.20
 urllib3==2.8.0
-certifi==2026.10.19
+certifi==2026.11.20
 cryptography==50.0.2
 cffi==2.1.1
 pyasn1-modules==0.4.2
@@ -22,6 +22,6 @@ pyasn1==0.6.5
 typing-extensions==4.16.0
 tzdata==2026.6
 pycparser==3.12
-reportlab==5.1.0
+reportlab==5.1.3
 Pillow==13.0.0
-pypdf==7.0.0
+pypdf==7.2.0

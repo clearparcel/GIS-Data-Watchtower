@@ -58,6 +58,21 @@ class SupplyChainTests(unittest.TestCase):
             self.assertIn(guard, dockerfile)
         self.assertIn("USER 65532:65532", dockerfile)
 
+    def test_application_container_requires_patched_glibc_and_shadow_packages(self):
+        dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+        install = next(line for line in dockerfile.splitlines()
+                       if "install -y --no-install-recommends" in line)
+        floors = {
+            "libc-bin": "2.41-12+deb13u6",
+            "libc6": "2.41-12+deb13u6",
+            "login.defs": "1:4.17.5-0+deb13u1",
+            "passwd": "1:4.17.5-0+deb13u1",
+        }
+        for package, floor in floors.items():
+            self.assertIn(package, install.split())
+            guard = f"dpkg --compare-versions \"$(dpkg-query -W -f='${{Version}}' {package})\" ge {floor}"
+            self.assertIn(guard, dockerfile)
+
     def test_county_scanner_requires_patched_xml_library_and_nonroot_runtime(self):
         dockerfile = (ROOT / "Dockerfile.county-scanner").read_text(encoding="utf-8")
         self.assertRegex(dockerfile, r"^FROM clamav/clamav:[^\n]+@sha256:[0-9a-f]{64}")
