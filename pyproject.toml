@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "clearparcel-gis-data-watchtower"
-version = "0.7.0"
+version = "0.7.1"
 description = "ClearParcel GIS Data Watchtower — provider-friendly monitoring and QA for public GIS data services"
 readme = "README.md"
 license = "MIT"
@@ -21,8 +21,8 @@ dependencies = ["tzdata>=2025.2; platform_system == 'Windows'"]
 
 [project.optional-dependencies]
 gcs = ["google-cloud-storage>=3.0,<4"]
-pdf = ["reportlab==5.1.0"]
-pdf-test = ["pypdf==7.0.0"]
+pdf = ["reportlab==5.1.3"]
+pdf-test = ["pypdf==7.2.0"]
 
 [project.scripts]
 watchtower = "clearparcel.datawatch.cli:main"
