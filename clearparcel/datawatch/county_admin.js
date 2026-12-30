@@ -78,12 +78,21 @@ function status(text, saveText = text) {
 }
 function resultLabel(result, { saved = true } = {}) {
   const table = saved ? labels : steadyLabels;
-  const base =
+  let base =
     (!saved && dirty && result.status === "published" &&
       "Saved record published. Your edits are still unsaved.") ||
     table[result.status] ||
     labels[result.status] ||
     "Publication status is unavailable.";
+  if (result.publication_status === "pending")
+    base += " An earlier publication is still pending.";
+  if (result.publication_status === "unavailable")
+    base += " Publication status could not be checked.";
+  if (result.monitoring_status === "save_required")
+    return (
+      base +
+      " A save may be incomplete. Let any active save finish. Use Retry save if available. Otherwise reopen the county, review the saved record and resubmit the intended changes. Retrying publication alone cannot complete this save."
+    );
   if (result.monitoring_status === "pending")
     return (
       base + " Regular check setup is pending. Use Retry updates to try again."
@@ -1425,7 +1434,9 @@ async function refreshDirectory() {
 }
 function publicationState(result) {
   const needsRetry =
-    result.status === "pending" || result.monitoring_status === "pending";
+    result.status === "pending" ||
+    ["pending", "unavailable"].includes(result.publication_status) ||
+    result.monitoring_status === "pending";
   retry.hidden = !needsRetry;
   retry.textContent =
     result.monitoring_status === "pending"
@@ -1471,12 +1482,17 @@ async function loadCounty(slug) {
     try {
       const result = await request(path() + "/publication");
       if (result.code !== 200) throw Error("Publication status unavailable");
-      const steady = resultLabel(result, { saved: false });
-      status(
-        steady,
-        result.status === "unsaved" ? "No unsaved changes." : steady,
-      );
-      publicationState(result);
+      if (Number.isInteger(result.revision) && result.revision !== revision) {
+        status("The county changed during loading. Reopen it to see the latest saved record.");
+        retry.hidden = true;
+      } else {
+        const steady = resultLabel(result, { saved: false });
+        status(
+          steady,
+          result.status === "unsaved" ? "No unsaved changes." : steady,
+        );
+        publicationState(result);
+      }
     } catch {
       status(
         "County record loaded. Publication status could not be checked. Your record is available to edit.",
@@ -1616,7 +1632,7 @@ form.addEventListener("submit", async (event) => {
       }
     } else if (result.code < 500) {
       pendingRequest = null;
-      if (result.monitoring_status === "pending") publicationState(result);
+      if (result.monitoring_status) publicationState(result);
       if (result.status === "revision_conflict") await showConflict();
       else if (result.status === "invalid_draft")
         showErrors(

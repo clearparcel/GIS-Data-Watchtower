@@ -58,8 +58,14 @@ record with pending public publication shows **Retry publication** separately.
 Use **Retry updates** for pending regular checks. Both retry actions use the
 last saved record. Opening a county only reads its status. If status is
 unavailable, check storage health and reopen the county after recovery.
-Private-only saves never claim a new public publication. **View public page**
-opens the public county page in a separate tab.
+Private-only saves preserve any earlier publication retry. **View public
+page** opens the public county page in a separate tab.
+
+If a save may be incomplete, let other active saves finish. Use **Retry save**
+if the original request is still available. Otherwise reopen the county,
+compare the saved record with your intended changes and resubmit them.
+**Retry publication** alone cannot finish an interrupted private save.
+If the county changes during loading, reopen it before editing.
 
 If another editor changed the record, the local draft stays in the form.
 Compare it with the latest saved values. **Download my edits (private text)**

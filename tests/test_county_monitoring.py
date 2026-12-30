@@ -262,6 +262,27 @@ class CountyMonitoringTests(unittest.TestCase):
         self.registry.replace_county(self.county, disabled, revision=2)
         self.assertTrue(self.registry.is_current(self.county, [], revision=2))
 
+    def test_delayed_enrollment_racing_preparation_for_a_lagging_empty_entry(self):
+        disabled = draft()
+        disabled["access"]["parcel_polygons"]["methods"][0]["monitoring"]["enabled"] = False
+        self.registry.replace_county(self.county, disabled, revision=1)
+        upload = self.storage.upload_if_version
+        raced = False
+
+        def delayed(name, path, version):
+            nonlocal raced
+            if not raced:
+                raced = True
+                self.registry.replace_county(self.county, draft(), revision=2)
+            upload(name, path, version)
+
+        with patch.object(self.storage, "upload_if_version", side_effect=delayed):
+            self.registry.prepare_removals(self.county, disabled, revision=3)
+        self.assertTrue(raced)
+        self.assertEqual(self.registry.read_registry(), ([], {"aitkin": 3}))
+        self.registry.replace_county(self.county, disabled, revision=3)
+        self.assertEqual(self.registry.replace_county(self.county, draft(), revision=2), 0)
+
     def test_missing_registry_after_conflict_rejects_write_and_preserves_removals_on_recovery(self):
         self.registry.replace_county(self.county, draft(), revision=1)
         disabled = draft()

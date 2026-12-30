@@ -11,6 +11,17 @@ Use **Retry updates** or **Retry publication** to apply pending work from
 the saved record. See the [editor guide](county-editor-guide.md) and
 [ADR 0002](adr/0002-explicit-county-recovery.md).
 
+Status checks use one saved revision and report continued contention as
+unavailable. Private-only saves preserve earlier publication retries.
+Competing edits can only narrow the set of checks until a winning save is
+applied. Stops block delayed enrollment even when the county has no registry
+entry yet. An interrupted save now prompts the editor to recover that save
+before retrying regular checks.
+
+Compare the editor [before](images/v073-retry-before.png) and
+[after](images/v073-retry-after.png) the fix for a pending publication
+followed by a private-only save. Both views use synthetic data.
+
 ## Directory health and recovery
 
 When a configured directory refresh fails, the private dashboard warns

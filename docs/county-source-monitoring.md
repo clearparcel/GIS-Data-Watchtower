@@ -76,6 +76,12 @@ publication succeeding. A failed registry sync is shown separately and can be
 retried with **Retry updates**. Reopening a county only checks the last
 saved revision and sources. See [ADR 0002](adr/0002-explicit-county-recovery.md).
 
+Concurrent saves can temporarily pause checks. During preparation, retain only
+sources allowed by all competing drafts for the same revision. The winning
+saved draft determines which checks can resume. A removal prepared ahead of
+the last saved revision requires [save recovery](county-editor-guide.md).
+An older synchronization cannot add back a stopped source.
+
 Terms review and permission evidence remain private in both the draft and the
 enrollment object. They are excluded from the public directory, worker results,
 public snapshots and public exports. The optional county GIS update frequency

@@ -66,13 +66,20 @@ registry, save revisions, bounded adapters and worker access contract.
 - The save validates the public projection before the conditional private
   write. The same object holds the draft, receipt, and durable desired public
   revision and fingerprint. A private-only change advances only the private
-  revision and preserves any pending public intent.
+  revision and preserves any pending public intent. The editor returns
+  `saved_private` with a separate `publication_status` so an earlier pending
+  target stays visible even if reading the public object fails.
 - The editor supplies a `before_save` hook after validation, replay and revision
   checks, before the private compare-and-swap. This hook prepares only monitoring
   removals; failure prevents the new private revision. Additions synchronize
   after the durable save. Retried receipts skip the hook and reconcile the latest
   saved draft instead. A conflicting save can conservatively pause a changed
   check until the winning saved revision reconciles the registry.
+  Preparations for the same pending revision can only reduce the retained
+  set. When a prior enrollment could still arrive, even an empty set must
+  carry the proposed revision to block older writes. A pending revision
+  ahead of the private record reports `save_required`. Only finishing or
+  resubmitting the intended save can resolve it.
 - Store each private county record separately. The sanitized public directory
   uses a separate object from both private storage and the routine monitoring
   aggregate. Each public county entry adds a public revision and publication
@@ -91,7 +98,9 @@ registry, save revisions, bounded adapters and worker access contract.
   A publisher or operator can call `publish` again after an interrupted save
   or readback. The store retains the desired revision and derives pending
   status from the public object. The editor offers an explicit authenticated
-  retry for pending publication or enrollment. Status reads never retry.
+  retry for pending publication or enrollment. A status GET compares both
+  against one private revision. If it changes during the read, the server
+  reads again once and returns 503 on continued contention. It never writes.
   The offline store has no background worker.
 - Compose the public profile and PDF with one confirmed directory revision
   and one identified public monitoring/research snapshot. Key PDF caching

@@ -349,6 +349,10 @@ vm.runInContext(SOURCE, sandbox);
     assert.deepEqual(posts.splice(0), ['/api/counties/aitkin/publication']);
     assert.equal(nodes.get('#retry').hidden, true);
   }
+  publication = {revision: 2, status: 'published', monitoring_status: 'current'};
+  await vm.runInContext("loadCounty('aitkin')", sandbox);
+  assert.match(nodes.get('#status').textContent, /changed during loading/);
+  assert.equal(nodes.get('#retry').hidden, true);
   publication = {http: 503, status: 'storage_unavailable'};
   await vm.runInContext("loadCounty('aitkin')", sandbox);
   assert.match(nodes.get('#status').textContent, /could not be checked/);

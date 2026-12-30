@@ -1,4 +1,5 @@
 import base64
+import copy
 import http.client
 import json
 import os
@@ -17,7 +18,7 @@ from clearparcel.datawatch.county_directory_seed import packaged_county_drafts
 from clearparcel.datawatch.county_directory_store import CountyDirectoryStore, read_public_directory
 from clearparcel.datawatch.county_profiles import county_identities
 from clearparcel.datawatch.county_monitoring import CountyMonitoringStore
-from clearparcel.datawatch.storage import LocalStorage
+from clearparcel.datawatch.storage import LocalStorage, StorageConflictError
 from tests.county_storage_fixtures import seed_county_objects
 
 
@@ -113,6 +114,51 @@ class CountyAdminTests(unittest.TestCase):
             self.assertEqual((body["status"], body["monitoring_status"], body["monitoring_source_count"]),
                              ("published", "current", 1))
             writes.assert_not_called()
+
+    def test_status_restarts_when_a_save_lands_between_public_and_monitoring_reads(self):
+        route = "/api/counties/aitkin"
+        headers = self.get_mutation_headers()
+        self.assertEqual(self.json_request("POST", route, self.apply_payload(), headers)[0], 200)
+        county = county_identities()["aitkin"]
+        registry = CountyMonitoringStore(self.store._private)
+        snapshot = self.store.publication_snapshot
+        later = self.apply_payload("later", 1)["draft"]
+        later["policy"]["text"] = "Next publication"
+
+        def interleave(identity):
+            result = snapshot(identity)
+            if result[0].revision == 1:
+                self.store.save(county, later, expected_revision=1, request_id="later")
+                registry.replace_county(county, later, revision=2)
+            return result
+
+        with patch.object(self.store, "publication_snapshot", side_effect=interleave) as reads:
+            code, body = self.json_request("GET", route + "/publication")
+        self.assertEqual(reads.call_count, 2)
+        self.assertEqual((code, body["revision"], body["status"], body["monitoring_status"]),
+                         (200, 2, "pending", "current"))
+        self.assertEqual((body["target_revision"], body["public_revision"]), (2, 1))
+
+        # Under continuous contention, stop after one retry instead of mixing revisions.
+        with patch.object(self.store, "read_private") as reads:
+            reads.return_value.revision = 3
+            self.assertEqual(self.json_request("GET", route + "/publication")[0], 503)
+        self.assertEqual(reads.call_count, 2)
+
+    def test_publication_retry_does_not_report_earlier_enrollment_as_current(self):
+        route = "/api/counties/aitkin"
+        headers = self.get_mutation_headers()
+        self.assertEqual(self.json_request("POST", route, self.apply_payload(), headers)[0], 200)
+        publish = self.store.publish
+
+        def save_before_publish(county):
+            self.store.save(county, self.monitoring_payload()["draft"], expected_revision=1, request_id="later")
+            return publish(county)
+
+        with patch.object(self.store, "publish", side_effect=save_before_publish):
+            code, body = self.json_request("POST", route + "/publication", {}, headers)
+        self.assertEqual((code, body["revision"], body["status"], body["monitoring_status"]),
+                         (200, 2, "published", "pending"))
 
     def test_status_and_retry_cannot_recreate_missing_shared_objects(self):
         route = "/api/counties/aitkin"
@@ -230,6 +276,25 @@ class CountyAdminTests(unittest.TestCase):
         status, result = self.json_request("POST", path, private_change, headers)
         self.assertEqual((status, result["status"]), (200, "saved_private"))
 
+    def test_private_only_save_retains_earlier_publication_retry_without_publishing(self):
+        route = "/api/counties/aitkin"
+        headers = self.get_mutation_headers()
+        self.public.unavailable = True
+        self.assertEqual(self.json_request("POST", route, self.apply_payload(), headers)[0], 202)
+        self.public.unavailable = False
+        private = self.apply_payload("private", 1)
+        private["draft"]["correspondence"] = []
+        with patch.object(self.public, "upload_if_version") as publish:
+            code, body = self.json_request("POST", route, private, headers)
+            self.assertEqual((code, body["status"], body["publication_status"]), (200, "saved_private", "pending"))
+            with patch.object(self.public, "download_versioned", side_effect=OSError("synthetic outage")):
+                code, replay = self.json_request("POST", route, private, headers)
+            self.assertEqual((code, replay["revision"], replay["publication_status"]), (200, 2, "unavailable"))
+            publish.assert_not_called()
+        code, body = self.json_request("POST", route + "/publication", {}, headers)
+        self.assertEqual((code, body["status"], body["public_revision"]), (200, "published", 1))
+        self.assertEqual(self.json_request("POST", route, private, headers)[1]["publication_status"], "published")
+
     def test_monitoring_removal_survives_failed_publication_and_old_save_replay(self):
         headers = self.get_mutation_headers()
         payload = self.monitoring_payload()
@@ -266,6 +331,92 @@ class CountyAdminTests(unittest.TestCase):
         self.assertEqual((status, receipt["status"]), (400, "invalid_draft"))
         self.assertIn("access.parcel_polygons.methods.0.monitoring.execution_profile", {e.get("field") for e in receipt["errors"]})
         self.assertEqual(self.store.read_private(county_identities()["aitkin"]).revision, 0)
+
+    def test_opposing_removals_keep_only_common_sources_until_winner_reconciles(self):
+        route = "/api/counties/aitkin"
+        headers = self.get_mutation_headers()
+        initial = self.monitoring_payload()
+        access = initial["draft"]["access"]
+        access["road_centerlines"] = copy.deepcopy(access["parcel_polygons"])
+        access["road_centerlines"]["methods"][0]["url"] = "https://example.gov/arcgis/rest/services/Roads/FeatureServer/0"
+        self.assertEqual(self.json_request("POST", route, initial, headers)[0], 200)
+        private = self.store._private
+        registry = CountyMonitoringStore(private)
+        self.assertEqual(len(registry.read_sources()), 2)
+        losing, winning = copy.deepcopy(initial), copy.deepcopy(initial)
+        for dataset, edit in (("parcel_polygons", losing), ("road_centerlines", winning)):
+            edit.update(request_id=f"edit-{dataset}", expected_revision=1)
+            edit["draft"]["access"][dataset]["methods"][0]["monitoring"]["enabled"] = False
+        original = private.upload_if_version
+        winner = None
+        raced = False
+
+        def interleave(name, path, version):
+            nonlocal winner, raced
+            if "/records/" in name and not raced:
+                raced = True
+                winner = self.json_request("POST", route, winning, headers)
+            original(name, path, version)
+
+        # Pause A after preparing its removal. B wins the same private
+        # revision, then both B's sync and A's conflict reconciliation fail.
+        with patch.object(private, "upload_if_version", side_effect=interleave), \
+                patch.object(CountyMonitoringStore, "replace_county", side_effect=OSError("offline")) as sync:
+            code, body = self.json_request("POST", route, losing, headers)
+        self.assertEqual((code, body["monitoring_status"]), (409, "pending"))
+        self.assertEqual((winner[0], winner[1]["monitoring_status"]), (200, "pending"))
+        self.assertEqual(sync.call_count, 2)
+        self.assertEqual(registry.read_sources(), [])
+        self.assertEqual(self.json_request("POST", route + "/publication", {}, headers)[0], 200)
+        self.assertEqual([s["url"] for s in registry.read_sources()], [access["parcel_polygons"]["methods"][0]["url"]])
+
+    def test_stop_blocks_delayed_first_enrollment_even_when_registry_has_no_entry(self):
+        route = "/api/counties/aitkin"
+        headers = self.get_mutation_headers()
+        county = county_identities()["aitkin"]
+        registry = CountyMonitoringStore(self.store._private)
+        initial = self.monitoring_payload()
+        with patch.object(CountyMonitoringStore, "replace_county", side_effect=OSError("offline")):
+            self.assertEqual(self.json_request("POST", route, initial, headers)[0], 200)
+            self.assertEqual(registry.read_registry(), ([], {}))
+            stop = copy.deepcopy(initial)
+            stop.update(request_id="stop", expected_revision=1)
+            stop["draft"]["access"]["parcel_polygons"]["methods"][0]["monitoring"]["enabled"] = False
+            self.assertEqual(self.json_request("POST", route, stop, headers)[1]["monitoring_status"], "pending")
+        with self.assertRaises(StorageConflictError):
+            registry.replace_county(county, initial["draft"], revision=1)
+        self.assertEqual(registry.read_registry(), ([], {"aitkin": 2}))
+        self.assertEqual(self.json_request("POST", route + "/publication", {}, headers)[1]["monitoring_status"], "current")
+        self.assertEqual(registry.replace_county(county, initial["draft"], revision=1), 0)
+        self.assertEqual(registry.read_sources(), [])
+
+    def test_interrupted_removal_requires_save_replay_not_publication_retry(self):
+        route = "/api/counties/aitkin"
+        headers = self.get_mutation_headers()
+        stop = self.monitoring_payload()
+        self.assertEqual(self.json_request("POST", route, stop, headers)[0], 200)
+        stop.update(request_id="stop", expected_revision=1)
+        stop["draft"]["access"]["parcel_polygons"]["methods"][0]["monitoring"]["enabled"] = False
+        private = self.store._private
+        original = private.upload_if_version
+
+        def interrupt(name, path, version):
+            if "/records/" in name:
+                raise OSError("private write interrupted")
+            original(name, path, version)
+
+        with patch.object(private, "upload_if_version", side_effect=interrupt):
+            self.assertEqual(self.json_request("POST", route, stop, headers)[0], 503)
+        registry = CountyMonitoringStore(private)
+        with patch.object(private, "upload_if_version") as writes:
+            for method, payload in (("GET", None), ("POST", {})):
+                code, body = self.json_request(method, route + "/publication", payload, headers)
+                self.assertEqual((code, body["monitoring_status"]), (200, "save_required"))
+            writes.assert_not_called()
+        self.assertEqual(registry.read_sources(), [])
+        code, body = self.json_request("POST", route, stop, headers)
+        self.assertEqual((code, body["revision"], body["monitoring_status"]), (200, 2, "current"))
+        self.assertEqual(registry.read_registry(), ([], {"aitkin": 2}))
 
     def test_conflicting_removal_reconciles_winning_enrollment_before_response(self):
         headers = self.get_mutation_headers()

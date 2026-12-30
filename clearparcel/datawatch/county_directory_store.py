@@ -226,11 +226,16 @@ class CountyDirectoryStore:
             return CountySave(revision, publication_revision)
 
     def publication_status(self, county: dict) -> PublicationStatus:
+        return self.publication_snapshot(county)[1]
+
+    def publication_snapshot(self, county: dict) -> tuple[PrivateCounty, PublicationStatus]:
+        """Return the exact private draft used to assess public publication."""
         with TemporaryDirectory() as scratch:
             path = Path(scratch) / "county.json"
             record, _ = self._read_private(_private_key(county), path)
             directory, _ = _read_directory(self._public, path)
-            return _publication_status(record, directory.get(county["fips"]))
+            private = PrivateCounty(record["revision"], record["draft"])
+            return private, _publication_status(record, directory.get(county["fips"]))
 
     def publish(self, county: dict) -> PublicationStatus:
         key = _private_key(county)

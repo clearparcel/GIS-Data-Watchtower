@@ -295,6 +295,15 @@ def _validate_source(source: object, slug: str) -> dict:
     return source
 
 
+class CountySaveRequired(StorageConflictError):
+    """Prepared removals are ahead of the last committed private draft."""
+
+
+def _check_pending_save(entry: dict, revision: int) -> None:
+    if entry.get("pending") and entry["revision"] > revision:
+        raise CountySaveRequired("county monitoring removal awaits a saved revision")
+
+
 class CountyMonitoringStore:
     """Separate private source registry; provider workers need only read this object."""
 
@@ -306,8 +315,9 @@ class CountyMonitoringStore:
         with TemporaryDirectory() as scratch:
             manifest, _ = _read(self._storage, Path(scratch) / "sources.json")
         _validate_counties(manifest["counties"])
-        entry = manifest["counties"].get(county["slug"])
-        return (entry is not None and not entry.get("pending")
+        entry = manifest["counties"].get(county["slug"], {})
+        _check_pending_save(entry, revision)
+        return (bool(entry) and not entry.get("pending")
                 and entry["revision"] == revision and entry["sources"] == sources)
 
     def prepare_removals(self, county: dict, draft: object, *, revision: int) -> None:
@@ -321,11 +331,19 @@ class CountyMonitoringStore:
                 manifest, version = _read(self._storage, path)
                 counties = manifest["counties"]
                 _validate_counties(counties)
-                previous = counties.get(county["slug"])
-                if previous is None or previous["revision"] >= revision:
+                previous = counties.get(county["slug"], {"revision": 0, "sources": []})
+                prior = previous["revision"]
+                if prior > revision or (prior == revision and not previous.get("pending")):
                     return
+                # Two saves may prepare the same next revision. Neither knows
+                # the winner yet, so each may only narrow the retained set.
                 retained = [source for source in previous["sources"] if source in desired]
-                if retained == previous["sources"]:
+                # A current, committed predecessor already rejects older writes.
+                # For a missing or lagging predecessor, record the new revision
+                # even when empty, before a delayed enrollment can arrive.
+                if retained == previous["sources"] and (
+                    prior == revision or (prior == revision - 1 and not previous.get("pending"))
+                ):
                     return
                 counties[county["slug"]] = {"revision": revision, "sources": retained, "pending": True}
                 try:
@@ -348,9 +366,8 @@ class CountyMonitoringStore:
                 counties = dict(manifest["counties"])
                 _validate_counties(counties)
                 existing = counties.get(county["slug"], {})
+                _check_pending_save(existing, revision)
                 if existing.get("revision", 0) > revision:
-                    if existing.get("pending"):
-                        raise StorageConflictError("county monitoring removal awaits a saved revision")
                     return len(existing["sources"])
                 if existing.get("revision") == revision and not existing.get("pending"):
                     if existing["sources"] != sources:

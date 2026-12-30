@@ -18,7 +18,7 @@ from urllib.parse import parse_qs
 
 from .build_info import application_identity
 from .county_attachments import CountyAttachments, MAX_ATTACHMENT_BYTES, draft_attachment_refs
-from .county_monitoring import CountyMonitoringStore, build_county_monitoring_sources
+from .county_monitoring import CountyMonitoringStore, CountySaveRequired, build_county_monitoring_sources
 from .county_directory_store import CountyDirectoryStore, CountyRevisionConflict, PublicationStatus
 from .county_directory_seed import packaged_county_drafts
 from .county_admin_validation import editor_validation_errors
@@ -256,10 +256,7 @@ def create_county_admin_server(store: CountyDirectoryStore, *, port: int, userna
             county, publication = target
             try:
                 if publication:
-                    status = store.publication_status(county)
-                    monitoring_status, monitoring_count = self._monitoring_status(county)
-                    body = {**_status_payload(status), "monitoring_status": monitoring_status,
-                            "monitoring_source_count": monitoring_count}
+                    body = self._saved_status(county)
                 else:
                     private = store.read_private(county)
                     body = {"county": county, "revision": private.revision,
@@ -422,9 +419,17 @@ def create_county_admin_server(store: CountyDirectoryStore, *, port: int, userna
                 self._send(202, {**body, "status": "pending"})
                 return
             if receipt is None:
-                self._send(202 if status.target_revision and not status.confirmed else 200,
-                           {**_status_payload(status), "monitoring_status": monitoring_status,
-                            "monitoring_source_count": monitoring_count})
+                # A different private save can land between the two updates.
+                # Verify success against one revision before clearing retries.
+                if monitoring_status == "current":
+                    try:
+                        body = self._saved_status(county)
+                    except store_failures:
+                        self._send(503, {"status": "storage_unavailable"})
+                        return
+                else:
+                    body.update(_status_payload(status))
+                self._send(202 if body["status"] == "pending" else 200, body)
                 return
             published = status.published_revision
             requested = receipt.publication_revision
@@ -434,8 +439,21 @@ def create_county_admin_server(store: CountyDirectoryStore, *, port: int, userna
                         "monitoring_status": monitoring_status,
                         "monitoring_source_count": monitoring_count})
 
-        def _monitoring_status(self, county):
-            private = store.read_private(county)
+        def _saved_status(self, county):
+            # Bracket both shared reads with the same private revision. Retry
+            # once on a concurrent save, then report unavailable under churn.
+            for _ in range(2):
+                private, status = store.publication_snapshot(county)
+                try:
+                    monitoring, count = self._monitoring_status(county, private)
+                except CountySaveRequired:
+                    monitoring, count = "save_required", None
+                if store.read_private(county).revision == private.revision:
+                    return {**_status_payload(status), "revision": private.revision,
+                            "monitoring_status": monitoring, "monitoring_source_count": count}
+            raise StorageConflictError("county changed during status read")
+
+        def _monitoring_status(self, county, private):
             if private.draft is None:
                 return "current", 0
             sources = build_county_monitoring_sources(county, private.draft, execution_profiles=monitoring_profiles)
@@ -450,6 +468,8 @@ def create_county_admin_server(store: CountyDirectoryStore, *, port: int, userna
                     return "current", 0
                 build_county_monitoring_sources(county, private.draft, execution_profiles=monitoring_profiles)
                 return "current", monitoring_store.replace_county(county, private.draft, revision=private.revision)
+            except CountySaveRequired:
+                return "save_required", None
             except store_failures:
                 # A durable private save owns enrollment, including removals,
                 # even when public publication needs a retry. Never poll here.
@@ -509,7 +529,14 @@ def create_county_admin_server(store: CountyDirectoryStore, *, port: int, userna
                 directory_cache["value"] = None
             if receipt.publication_revision is None:
                 monitoring_status, monitoring_count = self._sync_monitoring(county)
+                # A private-only receipt says nothing about an earlier public
+                # target. Never republish it implicitly or undo a confirmed save.
+                try:
+                    publication_status = _status_payload(store.publication_status(county))["status"]
+                except store_failures:
+                    publication_status = "unavailable"
                 self._send(200, {"status": "saved_private", "revision": receipt.revision,
+                                 "publication_status": publication_status,
                                  "monitoring_status": monitoring_status,
                                  "monitoring_source_count": monitoring_count})
             else:
