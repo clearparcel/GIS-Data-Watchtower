@@ -18,6 +18,7 @@ from clearparcel.datawatch.county_directory_store import CountyDirectoryStore, r
 from clearparcel.datawatch.county_profiles import county_identities
 from clearparcel.datawatch.county_monitoring import CountyMonitoringStore
 from clearparcel.datawatch.storage import LocalStorage
+from tests.county_storage_fixtures import seed_county_objects
 
 
 class FailingPublicStorage(LocalStorage):
@@ -34,6 +35,7 @@ class CountyAdminTests(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.public = FailingPublicStorage(root / "public")
         private = LocalStorage(root / "private")
+        seed_county_objects(private=private.root, public=self.public.root)
         self.store = CountyDirectoryStore(private, self.public)
         self.attachments = CountyAttachments(private)
         self.server = self.enterContext(create_county_admin_server(
@@ -83,6 +85,54 @@ class CountyAdminTests(unittest.TestCase):
                     "county_permission": {"reply": "permitted", "scope": "details-and-count", "received_on": "2026-11-07",
                         "reference": "SYNTHETIC_PRIVATE_REFERENCE"}}}]}}
         return payload
+
+    def test_reading_pending_revision_never_writes_and_only_explicit_retry_applies_it(self):
+        route = "/api/counties/aitkin"
+        county = county_identities()["aitkin"]
+        headers = self.get_mutation_headers()
+        private = self.store._private
+        registry = CountyMonitoringStore(private)
+        # Simulate an interrupted save between private commit and reconciliation.
+        self.store.save(county, self.monitoring_payload()["draft"], expected_revision=0, request_id="pending")
+        with patch.object(private, "upload_if_version", wraps=private.upload_if_version) as writes, \
+                patch.object(self.public, "upload_if_version", wraps=self.public.upload_if_version) as publishes, \
+                patch.object(CountyMonitoringStore, "replace_county") as replace:
+            for path in ("/api/counties", route, route + "/publication", route + "/publication"):
+                code, body = self.json_request("GET", path)
+                self.assertEqual(code, 200)
+            self.assertEqual((body["status"], body["monitoring_status"]), ("pending", "pending"))
+            self.assertIsNone(body["monitoring_source_count"])
+            writes.assert_not_called()
+            publishes.assert_not_called()
+            replace.assert_not_called()
+        self.assertEqual(registry.read_sources(), [])
+        self.assertEqual(read_public_directory(self.public), {})
+        self.assertEqual(self.json_request("POST", route + "/publication", {}, headers)[0], 200)
+        with patch.object(private, "upload_if_version") as writes:
+            _, body = self.json_request("GET", route + "/publication")
+            self.assertEqual((body["status"], body["monitoring_status"], body["monitoring_source_count"]),
+                             ("published", "current", 1))
+            writes.assert_not_called()
+
+    def test_status_and_retry_cannot_recreate_missing_shared_objects(self):
+        route = "/api/counties/aitkin"
+        headers = self.get_mutation_headers()
+        self.assertEqual(self.json_request("POST", route, self.monitoring_payload(), headers)[0], 200)
+        registry = self.store._private.root / "county-directory/v1/monitoring/sources.json"
+        directory = self.public.root / "county-directory/v1/directory.json"
+        for path in (registry, directory):
+            with self.subTest(key=path.name):
+                original = path.read_bytes()
+                path.unlink()
+                self.assertEqual(self.json_request("GET", route + "/publication")[0], 503)
+                _, result = self.json_request("POST", route + "/publication", {}, headers)
+                self.assertEqual(result["monitoring_status" if path == registry else "status"], "pending")
+                if path == registry:
+                    code, _ = self.json_request("POST", route, self.apply_payload("next", 1), headers)
+                    self.assertEqual(code, 503)
+                    self.assertEqual(self.store.read_private(county_identities()["aitkin"]).revision, 1)
+                self.assertFalse(path.exists())
+                path.write_bytes(original)
 
     def test_all_reads_and_writes_require_authentication(self):
         for method, path in [("GET", "/"), ("GET", "/api/counties"),

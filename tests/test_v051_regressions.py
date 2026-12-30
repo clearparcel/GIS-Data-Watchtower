@@ -19,6 +19,7 @@ from clearparcel.datawatch.county_directory_store import CountyDirectoryStore, r
 from clearparcel.datawatch.county_profiles import county_identities
 from clearparcel.datawatch.private_dashboard import StateSync, HISTORY_OBJECT
 from clearparcel.datawatch.storage import LocalStorage, GCSStorage, StorageConflictError
+from tests.county_storage_fixtures import seed_county_objects
 from tests.test_private_dashboard import _aggregate
 
 
@@ -199,6 +200,7 @@ class ReviewRegressionTests(unittest.TestCase):
 
     def test_verified_actors_and_edits_commit_together_without_duplicate_audit(self):
         private, public = LocalStorage(self.root / "private"), LocalStorage(self.root / "public")
+        seed_county_objects(public=public.root)
         store = CountyDirectoryStore(private, public)
         county = county_identities()["aitkin"]
         auth = IapAdminAuth("https://admin.example.org", "/projects/123/global/backendServices/456", {"one", "two"}, bytes(32),

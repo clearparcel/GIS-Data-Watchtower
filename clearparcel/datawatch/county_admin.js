@@ -70,7 +70,6 @@ let counties = [],
 let dirty = false,
   busy = false,
   pendingRequest = null,
-  retryTimer,
   lastRemoved = null;
 
 function status(text, saveText = text) {
@@ -80,6 +79,8 @@ function status(text, saveText = text) {
 function resultLabel(result, { saved = true } = {}) {
   const table = saved ? labels : steadyLabels;
   const base =
+    (!saved && dirty && result.status === "published" &&
+      "Saved record published. Your edits are still unsaved.") ||
     table[result.status] ||
     labels[result.status] ||
     "Publication status is unavailable.";
@@ -1430,11 +1431,8 @@ function publicationState(result) {
     result.monitoring_status === "pending"
       ? "Retry updates"
       : "Retry publication";
-  clearTimeout(retryTimer);
-  if (needsRetry) retryTimer = setTimeout(() => retryPublication(true), 3000);
 }
 async function loadCounty(slug) {
-  clearTimeout(retryTimer);
   lock(true);
   status("Loading county information…");
   try {
@@ -1472,6 +1470,7 @@ async function loadCounty(slug) {
     if (scroller) scroller.scrollTop = 0;
     try {
       const result = await request(path() + "/publication");
+      if (result.code !== 200) throw Error("Publication status unavailable");
       const steady = resultLabel(result, { saved: false });
       status(
         steady,
@@ -1482,7 +1481,7 @@ async function loadCounty(slug) {
       status(
         "County record loaded. Publication status could not be checked. Your record is available to edit.",
       );
-      retry.hidden = false;
+      retry.hidden = true;
     }
     document.querySelector("#county-title").focus();
   } catch (error) {
@@ -1492,20 +1491,16 @@ async function loadCounty(slug) {
     lock(false);
   }
 }
-async function retryPublication(automatic = false) {
-  if (busy || pendingRequest || (automatic && dirty)) return;
+async function retryPublication() {
+  if (busy || pendingRequest) return;
   lock(true);
   saveMessage.textContent = "Checking pending updates…";
   try {
     const result = await request(path() + "/publication", {});
-    status(resultLabel(result));
-    retry.hidden =
-      result.status !== "pending" && result.monitoring_status !== "pending";
-    if (
-      !automatic &&
-      (result.status === "pending" || result.monitoring_status === "pending")
-    )
-      publicationState(result);
+    if (![200, 202].includes(result.code))
+      throw Error("Publication status is unavailable. Check the saved county before retrying.");
+    status(resultLabel(result, { saved: false }));
+    publicationState(result);
   } catch (error) {
     status(
       error.message || "Publication status is unavailable. Try again later.",

@@ -9,6 +9,7 @@ from clearparcel.datawatch.county_directory_store import (
     read_public_directory,
 )
 from clearparcel.datawatch.storage import LocalStorage, StorageConflictError
+from tests.county_storage_fixtures import seed_county_objects
 
 
 AITKIN = {"fips": "27001", "name": "Aitkin", "slug": "aitkin"}
@@ -54,6 +55,7 @@ class CountyDirectoryStoreTests(unittest.TestCase):
         scratch = self.enterContext(tempfile.TemporaryDirectory())
         self.private = InterleavedStorage(Path(scratch) / "private")
         self.public = InterleavedStorage(Path(scratch) / "public")
+        seed_county_objects(public=self.public.root)
         self.store = self.restart()
 
     def restart(self):
@@ -150,6 +152,22 @@ class CountyDirectoryStoreTests(unittest.TestCase):
         self.store.publish(AITKIN)
         entry = read_public_directory(self.public)["27001"]
         self.assertEqual((entry["public_revision"], entry["policy"]["text"]), (2, "Newer"))
+
+    def test_disappearance_during_publish_cannot_rebuild_one_county_after_conflict(self):
+        self.save(0, "first")
+        self.store.publish(AITKIN)
+        self.save(0, "second", county=ANOKA)
+        path = self.public.root / "county-directory/v1/directory.json"
+        original = path.read_bytes()
+        self.public.before_upload = path.unlink
+        with self.assertRaises(FileNotFoundError):
+            self.store.publish(ANOKA)
+        with self.assertRaises(FileNotFoundError):
+            self.restart().publish(ANOKA)
+        self.assertFalse(path.exists())
+        path.write_bytes(original)
+        self.assertTrue(self.restart().publish(ANOKA).confirmed)
+        self.assertEqual(set(read_public_directory(self.public)), {"27001", "27003"})
 
     def test_interleaved_publications_preserve_both_counties(self):
         self.save(0, "same", county=AITKIN)

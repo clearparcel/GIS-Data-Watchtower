@@ -27,6 +27,7 @@ from clearparcel.datawatch.public_dashboard import render_public_dashboard, rend
 from clearparcel.datawatch.public_projection import sanitize_public_render_state
 from clearparcel.datawatch.public_publish import publish_public_snapshot
 from clearparcel.datawatch.storage import LocalStorage
+from tests.county_storage_fixtures import seed_county_objects
 
 OBJECT = "county-directory/v1/monitoring/sources.json"
 URL = "https://gis.example.gov/arcgis/rest/services/Parcels/FeatureServer/0"
@@ -56,6 +57,7 @@ class CountyMonitoringTests(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.county = county_identities()["aitkin"]
         self.storage = LocalStorage(self.root / "private")
+        seed_county_objects(private=self.storage.root)
         self.registry = CountyMonitoringStore(self.storage)
         self.enterContext(patch.dict(os.environ, {"WATCHTOWER_COUNTY_MONITORING_BUCKET": "",
             "WATCHTOWER_COUNTY_MONITORING_ROOT": str(self.storage.root), "WATCHTOWER_ALLOW_INVENTORY_SHRINK": ""}))
@@ -223,6 +225,7 @@ class CountyMonitoringTests(unittest.TestCase):
         for winner_enabled in (True, False):
             with self.subTest(winner_enabled=winner_enabled):
                 private = LocalStorage(self.root / str(winner_enabled))
+                seed_county_objects(private=private.root)
                 registry = CountyMonitoringStore(private)
                 store = CountyDirectoryStore(private, LocalStorage(self.root / (str(winner_enabled) + "-public")))
                 store.save(self.county, draft(), expected_revision=0, request_id="first")
@@ -244,6 +247,44 @@ class CountyMonitoringTests(unittest.TestCase):
                 saved = store.read_private(self.county)
                 registry.replace_county(self.county, saved.draft, revision=saved.revision)
                 self.assertEqual(len(registry.read_sources()), int(winner_enabled))
+
+    def test_status_detects_prepared_removal_and_stale_or_mismatched_intent(self):
+        self.registry.replace_county(self.county, draft(), revision=1)
+        sources = build_county_monitoring_sources(self.county, draft())
+        self.assertTrue(self.registry.is_current(self.county, sources, revision=1))
+        self.assertFalse(self.registry.is_current(self.county, [], revision=1))
+        self.assertFalse(self.registry.is_current(self.county, sources, revision=2))
+        disabled = draft()
+        disabled["access"]["parcel_polygons"]["methods"][0]["monitoring"]["enabled"] = False
+        self.registry.prepare_removals(self.county, disabled, revision=2)
+        self.assertFalse(self.registry.is_current(self.county, [], revision=2))
+        self.assertEqual(self.registry.read_sources(), [])
+        self.registry.replace_county(self.county, disabled, revision=2)
+        self.assertTrue(self.registry.is_current(self.county, [], revision=2))
+
+    def test_missing_registry_after_conflict_rejects_write_and_preserves_removals_on_recovery(self):
+        self.registry.replace_county(self.county, draft(), revision=1)
+        disabled = draft()
+        disabled["access"]["parcel_polygons"]["methods"][0]["monitoring"]["enabled"] = False
+        self.registry.replace_county(self.county, disabled, revision=2)
+        path = self.storage.root / OBJECT
+        original = path.read_bytes()
+        upload = self.storage.upload_if_version
+
+        def disappear(name, source, version):
+            path.unlink()
+            upload(name, source, version)
+
+        with patch.object(self.storage, "upload_if_version", side_effect=disappear) as writes:
+            with self.assertRaises(FileNotFoundError):
+                self.registry.replace_county(self.county, draft(), revision=3)
+            self.assertEqual(writes.call_count, 1)
+        with self.assertRaises(FileNotFoundError):
+            CountyMonitoringStore(self.storage).replace_county(self.county, draft(), revision=3)
+        self.assertFalse(path.exists())
+        path.write_bytes(original)
+        self.registry.replace_county(self.county, draft(), revision=1)
+        self.assertEqual(self.registry.read_sources(), [])
 
     def test_worker_registry_read_requests_only_the_enrollment_object(self):
         self.registry.replace_county(self.county, draft(), revision=1)
@@ -352,6 +393,7 @@ class CountyMonitoringTests(unittest.TestCase):
 
     def test_http_save_to_regular_worker_to_public_snapshot_and_county_status(self):
         directory = LocalStorage(self.root / "directory")
+        seed_county_objects(public=directory.root)
         store = CountyDirectoryStore(self.storage, directory)
         with create_county_admin_server(store, port=0, username="editor", password="synthetic") as server:
             worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01})

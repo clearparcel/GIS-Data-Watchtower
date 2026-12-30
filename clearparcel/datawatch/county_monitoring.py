@@ -34,10 +34,11 @@ def _date(value: object) -> bool:
         return False
 
 
-def _read(storage: StorageBackend, path: Path) -> tuple[dict, str | int | None]:
+def _read(storage: StorageBackend, path: Path) -> tuple[dict, str | int]:
     exists, version = storage.download_versioned(_OBJECT, path)
     if not exists:
-        return {"schema_version": _SCHEMA_VERSION, "counties": {}}, None
+        # A single saved draft cannot recover the other counties or removals.
+        raise FileNotFoundError("county monitoring registry is not initialized")
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -49,7 +50,7 @@ def _read(storage: StorageBackend, path: Path) -> tuple[dict, str | int | None]:
     return value, version
 
 
-def _write(storage: StorageBackend, path: Path, version: str | int | None, value: dict) -> None:
+def _write(storage: StorageBackend, path: Path, version: str | int, value: dict) -> None:
     path.write_text(json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
     storage.upload_if_version(_OBJECT, path, version)
 
@@ -300,6 +301,15 @@ class CountyMonitoringStore:
     def __init__(self, storage: StorageBackend):
         self._storage = storage
 
+    def is_current(self, county: dict, sources: list[dict], *, revision: int) -> bool:
+        """Compare saved intent without completing a pending removal or enrollment."""
+        with TemporaryDirectory() as scratch:
+            manifest, _ = _read(self._storage, Path(scratch) / "sources.json")
+        _validate_counties(manifest["counties"])
+        entry = manifest["counties"].get(county["slug"])
+        return (entry is not None and not entry.get("pending")
+                and entry["revision"] == revision and entry["sources"] == sources)
+
     def prepare_removals(self, county: dict, draft: object, *, revision: int) -> None:
         """Remove old/changed checks before accepting a private save; never add here."""
         if type(revision) is not int or revision < 1:
@@ -360,9 +370,10 @@ class CountyMonitoringStore:
 
     def read_registry(self) -> tuple[list[dict], dict]:
         with TemporaryDirectory() as scratch:
-            manifest, version = _read(self._storage, Path(scratch) / "sources.json")
-        if version is None:
-            raise ValueError("county monitoring registry is not initialized")
+            try:
+                manifest, _ = _read(self._storage, Path(scratch) / "sources.json")
+            except FileNotFoundError as exc:
+                raise ValueError("county monitoring registry is not initialized") from exc
         counties = manifest["counties"]
         _validate_counties(counties)
         return ([{**source, "_county_monitoring_revision": record["revision"]}

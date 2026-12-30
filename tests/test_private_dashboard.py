@@ -10,6 +10,7 @@ from unittest.mock import patch
 from clearparcel.datawatch import dashboard
 from clearparcel.datawatch.private_dashboard import HISTORY_OBJECT, StateSync, prepare_private_dashboard
 from clearparcel.datawatch.storage import LocalStorage
+from tests.county_storage_fixtures import seed_county_objects
 
 
 def _aggregate():
@@ -157,6 +158,41 @@ class PreparePrivateDashboardTests(unittest.TestCase):
 
 
 class ReadOnlyServeTests(unittest.TestCase):
+    def test_directory_health_distinguishes_cold_failure_recovery_and_cached_copy(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / "aggregate-state.json").write_text(json.dumps(_aggregate()), encoding="utf-8")
+        registry = root / "config.json"
+        registry.write_text('{"sources":[]}', encoding="utf-8")
+        public = LocalStorage(root / "public")
+        prepared, _, _ = prepare_private_dashboard(
+            {"WATCHTOWER_CONFIG": str(registry)}, storage=LocalStorage(root),
+            directory_storage=public, workdir=root / "work")
+        handler, status, _, config = self.handler(environ={"K_SERVICE": "svc"}, read_only=True,
+                                                 trusted_frontend="cloud-run-iap")
+        config.update(prepared)
+        sync = config["_directory_sync"]
+
+        def get(path, expected):
+            handler.path, handler.wfile = path, io.BytesIO()
+            handler.do_GET()
+            self.assertEqual(status[-1], expected)
+            return handler.wfile.getvalue().decode()
+
+        health = json.loads(get("/healthz", 503))
+        self.assertFalse(health["refresh_failed"])
+        self.assertEqual(health["directory"], {"refresh_failed": True, "last_success_at": None})
+        self.assertIn("Showing packaged research", get("/", 200))
+        seed_county_objects(public=public.root)
+        sync.sync()
+        success = json.loads(get("/healthz", 200))["directory"]
+        self.assertFalse(success["refresh_failed"])
+        self.assertNotIn("County directory unavailable", get("/", 200))
+        (public.root / "county-directory/v1/directory.json").unlink()
+        with self.assertRaises(FileNotFoundError):
+            sync.sync()
+        self.assertTrue(json.loads(get("/healthz", 503))["directory"]["refresh_failed"])
+        self.assertIn(success["last_success_at"], get("/", 200))
+
     def test_failed_sync_is_visible_in_page_and_authenticated_health(self):
         handler, status, _, config = self.handler(environ={"K_SERVICE": "svc"}, read_only=True,
                                                 trusted_frontend="cloud-run-iap")

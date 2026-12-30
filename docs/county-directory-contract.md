@@ -90,8 +90,8 @@ registry, save revisions, bounded adapters and worker access contract.
   public revision to distinguish a confirmed save from a superseded one.
   A publisher or operator can call `publish` again after an interrupted save
   or readback. The store retains the desired revision and derives pending
-  status from the public object. The local editor attempts a retry after a
-  pending response and exposes an authenticated Retry publication control.
+  status from the public object. The editor offers an explicit authenticated
+  retry for pending publication or enrollment. Status reads never retry.
   The offline store has no background worker.
 - Compose the public profile and PDF with one confirmed directory revision
   and one identified public monitoring/research snapshot. Key PDF caching
@@ -115,6 +115,20 @@ production scanner and an attachment retention policy remain release
 requirements. Correspondence times are validated in America/Chicago and
 stored with their UTC offset. Recording an event never sends mail.
 
+## Shared storage
+
+Before the first save in a **new, empty environment**, provision
+`county-directory/v1/directory.json` in the public directory root and
+`county-directory/v1/monitoring/sources.json` in the private root. Each
+starts with `{"schema_version":1,"counties":{}}`. Use create-only writes
+(`ifGenerationMatch=0` in cloud storage). Existing installations need no
+migration when both objects are valid.
+
+If either object disappears from an established environment, stop edits and
+recover the complete object from a verified version. Reconcile later changes,
+including disabled checks and pending removals, before resuming worker access
+or retrying saved updates. Never seed an empty replacement to clear an error.
+
 ## Local synthetic preview
 
 Install the optional PDF renderer and prepare a new local fixture directory.
@@ -123,6 +137,17 @@ Use synthetic edits and test PDFs for the preview.
 ```powershell
 python -m pip install --constraint constraints.txt -e '.[pdf]'
 python scripts/prepare_cloud_development.py --output datawatch/county-preview/fixture
+@'
+from pathlib import Path
+root = Path("datawatch/county-preview")
+for folder in ("private", "directory"):
+    (root / folder).mkdir()
+for key in ("private/county-directory/v1/monitoring/sources.json", "directory/county-directory/v1/directory.json"):
+    path = root / key
+    path.parent.mkdir(parents=True)
+    with path.open("x", encoding="utf-8") as stream:
+        stream.write('{"schema_version":1,"counties":{}}')
+'@ | python -
 ```
 
 Set `CLEARPARCEL_WATCHTOWER_DASHBOARD_PASSWORD` for the editor process and

@@ -73,10 +73,8 @@ on the next assigned worker run; public results follow its next snapshot
 publication. The saved private record owns enrollment even when publishing the
 public directory needs a retry, so disabling a check does not depend on public
 publication succeeding. A failed registry sync is shown separately and can be
-retried with **Retry updates** or a subsequent authenticated status read.
-That status read replays the last saved private record into the enrollment
-object. This is an accepted side effect; see
-[ADR 0001](adr/0001-status-read-reconciles-county-enrollment.md).
+retried with **Retry updates**. Reopening a county only checks the last
+saved revision and sources. See [ADR 0002](adr/0002-explicit-county-recovery.md).
 
 Terms review and permission evidence remain private in both the draft and the
 enrollment object. They are excluded from the public directory, worker results,
@@ -101,11 +99,9 @@ Provider workers opt in with **one** of these settings:
 | `WATCHTOWER_COUNTY_MONITORING_BUCKET` | The editor's private GCS bucket; only the exact enrollment object is read. |
 | `WATCHTOWER_COUNTY_MONITORING_ROOT` | A local storage root, normally the synthetic or local editor's private root. |
 
-Initialize the enrollment object through a saved editor record before enabling
-worker access; its absence fails preflight. During an approved initial rollout,
-an operator may instead conditionally create the empty version 1 manifest with
-`counties: {}` only if the object does not exist. This enables no sources and must
-never overwrite an existing registry. The object key is fixed; neither
+Initialize [both shared objects](county-directory-contract.md#shared-storage)
+before the first save or worker preflight. Recover a missing registry with
+its removal history intact. The object key is fixed. Neither
 setting changes the normal worker's state, history or aggregate storage.
 The hosted editor defaults to the cloud worker, matching the current regular
 schedule. Set `WATCHTOWER_COUNTY_MONITORING_PROFILES=cloud,local` on the editor only

@@ -224,9 +224,11 @@ def serve_private_from_env() -> None:
     directory_sync = config.get("_directory_sync")
 
     def sync_all():
-        sync.maybe_sync()
-        if directory_sync is not None:
-            directory_sync.maybe_sync()
+        try:
+            sync.maybe_sync()
+        finally:
+            if directory_sync is not None:
+                directory_sync.maybe_sync()
 
     def background():
         while True:

@@ -1178,8 +1178,19 @@ def serve(config: dict, host: str = "127.0.0.1", port: int = 8765, *, read_only:
             return True
 
         def _send(self, status: int, content: str, content_type: str = "text/html; charset=utf-8"):
-            if content_type.startswith("text/html") and config.get("_sync_status", {}).get("refresh_failed"):
-                content = content.replace("<body>", '<body><div role="status">Showing cached data: the latest storage sync failed.</div>', 1)
+            if content_type.startswith("text/html"):
+                notices = []
+                if config.get("_sync_status", {}).get("refresh_failed"):
+                    notices.append("Showing cached data: the latest storage sync failed.")
+                directory = config.get("_directory_sync")
+                if directory is not None and directory.status["refresh_failed"]:
+                    last = directory.status["last_success_at"]
+                    notices.append("County directory unavailable. " + (
+                        f"Showing the last copy synchronized at {last}." if last else
+                        "Published county information has not loaded. Showing packaged research."))
+                if notices:
+                    banner = "".join(f'<div class="sync-warning" role="status">{_esc(message)}</div>' for message in notices)
+                    content = content.replace("<body>", "<body>" + banner, 1)
             # Only scripts our templates wrote are allowed (by hash); markers never leave.
             content, csp_header = secure_html(content if content_type.startswith("text/html") else strip_markers(content))
             raw = content.encode("utf-8")
@@ -1213,7 +1224,12 @@ def serve(config: dict, host: str = "127.0.0.1", port: int = 8765, *, read_only:
             parsed = urllib.parse.urlparse(self.path)
             if parsed.path == "/healthz" and "_sync_status" in config:
                 sync_status = dict(config["_sync_status"])
-                return self._send(503 if sync_status["refresh_failed"] else 200,
+                failed = sync_status["refresh_failed"]
+                directory = config.get("_directory_sync")
+                if directory is not None:
+                    sync_status["directory"] = dict(directory.status)
+                    failed = failed or sync_status["directory"]["refresh_failed"]
+                return self._send(503 if failed else 200,
                                   json.dumps(sync_status), "application/json; charset=utf-8")
             if dispatch_brand_asset(self, parsed.path):
                 return

@@ -257,7 +257,7 @@ def create_county_admin_server(store: CountyDirectoryStore, *, port: int, userna
             try:
                 if publication:
                     status = store.publication_status(county)
-                    monitoring_status, monitoring_count = self._sync_monitoring(county)
+                    monitoring_status, monitoring_count = self._monitoring_status(county)
                     body = {**_status_payload(status), "monitoring_status": monitoring_status,
                             "monitoring_source_count": monitoring_count}
                 else:
@@ -433,6 +433,15 @@ def create_county_admin_server(store: CountyDirectoryStore, *, port: int, userna
                        {**body, "status": outcome, "public_revision": published,
                         "monitoring_status": monitoring_status,
                         "monitoring_source_count": monitoring_count})
+
+        def _monitoring_status(self, county):
+            private = store.read_private(county)
+            if private.draft is None:
+                return "current", 0
+            sources = build_county_monitoring_sources(county, private.draft, execution_profiles=monitoring_profiles)
+            if monitoring_store.is_current(county, sources, revision=private.revision):
+                return "current", len(sources)
+            return "pending", None
 
         def _sync_monitoring(self, county):
             try:
