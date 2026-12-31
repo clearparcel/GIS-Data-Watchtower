@@ -25,6 +25,7 @@ from clearparcel.datawatch.dashboard_source import render_source
 from clearparcel.datawatch.dashboard_templates import _layout
 from clearparcel.datawatch.private_dashboard import DirectorySync, prepare_private_dashboard
 from clearparcel.datawatch.storage import LocalStorage
+from tests.county_storage_fixtures import seed_county_objects
 
 ROOT = Path(__file__).resolve().parents[1]
 NODE_AVAILABLE = bool(shutil.which("node")) or os.environ.get("WATCHTOWER_REQUIRE_NODE") == "1"
@@ -62,6 +63,7 @@ class PrivateDirectorySyncTests(unittest.TestCase):
 
             private_dir = LocalStorage(root / "county-private")
             public_dir = LocalStorage(root / "county-public")
+            seed_county_objects(public=public_dir.root)
             store = CountyDirectoryStore(private_dir, public_dir)
             aitkin = county_identities()["aitkin"]
             store.save(
@@ -92,6 +94,7 @@ class PrivateDirectorySyncTests(unittest.TestCase):
             root = Path(td)
             private_dir = LocalStorage(root / "private")
             public_dir = LocalStorage(root / "public")
+            seed_county_objects(public=public_dir.root)
             store = CountyDirectoryStore(private_dir, public_dir)
             aitkin = county_identities()["aitkin"]
             store.save(aitkin, {"fips": aitkin["fips"], "policy": {"text": "Good policy"}},
@@ -107,12 +110,31 @@ class PrivateDirectorySyncTests(unittest.TestCase):
             def broken(*args, **kwargs):
                 raise OSError("transient storage failure")
 
+            download = public_dir.download_versioned
             public_dir.download_versioned = broken
             now[0] = 35.0
             with self.assertRaises(OSError):
                 sync.sync()
             self.assertTrue(sync.status["refresh_failed"])
             self.assertEqual(config["_county_directory"][aitkin["fips"]]["policy"]["text"], "Good policy")
+            public_dir.download_versioned = download
+            path = public_dir.root / "county-directory/v1/directory.json"
+            last = sync.status["last_success_at"]
+            for bad, error in ((None, FileNotFoundError), ("{}", ValueError), ("{bad", ValueError)):
+                if bad is None:
+                    path.unlink()
+                else:
+                    path.write_text(bad, encoding="utf-8")
+                now[0] += 31
+                with self.assertRaises(error):
+                    sync.maybe_sync()
+                self.assertEqual(sync.status, {"refresh_failed": True, "last_success_at": last})
+                self.assertEqual(config["_county_directory"]["27001"]["policy"]["text"], "Good policy")
+            path.write_text('{"schema_version":1,"counties":{}}', encoding="utf-8")
+            now[0] += 31
+            sync.maybe_sync()
+            self.assertFalse(sync.status["refresh_failed"])
+            self.assertEqual(config["_county_directory"], {})
 
 
 class PublicAndPrivateUiFixesTests(unittest.TestCase):
@@ -277,13 +299,15 @@ class CountyEditorAndCiHardeningTests(unittest.TestCase):
         source = (ROOT / "clearparcel/datawatch/county_admin.js").read_text(encoding="utf-8")
         script = r"""
 const assert = require('node:assert/strict'), vm = require('node:vm');
-const nodes = new Map();
+const nodes = new Map(), timers = [], posts = [];
+let publication = {status: 'published', revision: 1, monitoring_source_count: 1};
 function makeNode(key = '') {
   return {
     key, disabled: false, hidden: false, value: '', textContent: '', children: [], dataset: {}, files: [], scrollTop: 0,
     classList: { add() {}, toggle() {} },
     append(c) { this.children.push(c); }, replaceChildren() { this.children = []; }, querySelectorAll() { return []; },
-    setAttribute() {}, removeAttribute() {}, focus() {}, scrollIntoView() {}, addEventListener() {},
+    setAttribute() {}, removeAttribute() {}, focus() {}, scrollIntoView() {},
+    addEventListener(event, handler) { this[event] = handler; },
   };
 }
 for (const key of ['#editor','#fields','#counties','#county-search','#status','#save-status','#retry','#apply','#discard','#errors','.editor-scroll','#review','#change-summary','#county-results','#clear-search','#refresh-directory','.county-search','#county-title','#public-page','#sections','#conflict','#change-review']) {
@@ -293,9 +317,10 @@ const sandbox = {
   document: { querySelector: k => nodes.get(k), querySelectorAll: () => [], createElement: () => makeNode(), getElementById: () => null },
   window: { addEventListener() {} }, matchMedia: () => ({ matches: false, addEventListener() {} }),
   Intl, Map, Set, URL, URLSearchParams, structuredClone, queueMicrotask,
-  crypto: { randomUUID: () => 'id-1' }, setTimeout() {}, clearTimeout() {}, confirm: () => true,
-  fetch: async (path) => {
-    if (path.endsWith('/publication')) return { status: 200, json: async () => ({ status: 'published', monitoring_source_count: 1 }) };
+  crypto: { randomUUID: () => 'id-1' }, setTimeout(fn) { timers.push(fn); }, clearTimeout() {}, confirm: () => true,
+  fetch: async (path, options) => {
+    if (options?.method === 'POST') posts.push(path);
+    if (path.endsWith('/publication')) return { status: publication.http || 200, json: async () => publication };
     if (path.startsWith('/api/counties/')) return { status: 200, json: async () => ({ county: { name: 'Aitkin' }, revision: 1, draft: { contacts: [], access: {}, policy: {}, correspondence: [] } }) };
     return { status: 200, json: async () => ({ counties: [{ slug: 'aitkin', name: 'Aitkin', contact_count: 1, search_terms: [] }], csrf_token: 'tok' }) };
   },
@@ -313,7 +338,37 @@ vm.runInContext(SOURCE, sandbox);
   assert.doesNotMatch(nodes.get('#status').textContent, /Changes saved and published/);
   assert.equal(nodes.get('#apply').disabled, true);
   assert.equal(nodes.get('#discard').disabled, true);
+  for (const pending of [{status: 'pending'}, {status: 'published', monitoring_status: 'pending'}]) {
+    publication = pending;
+    await vm.runInContext("loadCounty('aitkin')", sandbox);
+    for (const run of timers.splice(0)) await run();
+    assert.equal(posts.length, 0);
+    assert.equal(nodes.get('#retry').hidden, false);
+    publication = {status: 'published', revision: 1, monitoring_status: 'current'};
+    await nodes.get('#retry').click();
+    assert.match(nodes.get('#status').textContent, /Published \(no unsaved changes\)/);
+    assert.deepEqual(posts.splice(0), ['/api/counties/aitkin/publication']);
+    assert.equal(nodes.get('#retry').hidden, true);
+  }
+  publication = {revision: 2, status: 'published', monitoring_status: 'current'};
+  await vm.runInContext("loadCounty('aitkin')", sandbox);
+  assert.match(nodes.get('#status').textContent, /changed during loading/);
+  assert.equal(nodes.get('#retry').hidden, true);
+  publication = {http: 503, status: 'storage_unavailable'};
+  await vm.runInContext("loadCounty('aitkin')", sandbox);
+  assert.match(nodes.get('#status').textContent, /could not be checked/);
+  assert.equal(nodes.get('#retry').hidden, true);
+  assert.equal(posts.length, 0);
+  publication = {status: 'pending'};
+  await vm.runInContext("loadCounty('aitkin')", sandbox);
   vm.runInContext('changed()', sandbox);
+  publication = {http: 503, status: 'storage_unavailable'};
+  await nodes.get('#retry').click();
+  assert.equal(nodes.get('#retry').hidden, false);
+  assert.match(nodes.get('#status').textContent, /unavailable/);
+  publication = {status: 'published'};
+  await nodes.get('#retry').click();
+  assert.match(nodes.get('#status').textContent, /edits are still unsaved/);
   assert.equal(nodes.get('#apply').disabled, false);
   assert.equal(nodes.get('#discard').disabled, false);
   console.log('OK');

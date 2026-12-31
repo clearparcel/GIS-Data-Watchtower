@@ -53,9 +53,11 @@ def _fingerprint(value: object) -> str:
     return hashlib.sha256(_encoded(value)).hexdigest()
 
 
-def _read(storage: StorageBackend, key: str, path: Path, default: dict) -> tuple[dict, str | int | None]:
+def _read(storage: StorageBackend, key: str, path: Path, default: dict | None = None) -> tuple[dict, str | int | None]:
     exists, version = storage.download_versioned(key, path)
     if not exists:
+        if default is None:
+            raise FileNotFoundError("published county directory is missing")
         return default, None
     value = json.loads(path.read_bytes())
     if not isinstance(value, dict) or type(value.get("schema_version")) is not int or value["schema_version"] != _VERSION:
@@ -78,7 +80,9 @@ def _private_key(county: dict) -> str:
 
 
 def _read_directory(storage: StorageBackend, path: Path) -> tuple[dict, str | int | None]:
-    document, version = _read(storage, _DIRECTORY, path, {"schema_version": _VERSION, "counties": {}})
+    # Only individual private records may be new. Never rebuild a shared
+    # directory from one county, including after a conditional write conflict.
+    document, version = _read(storage, _DIRECTORY, path)
     counties = document.get("counties")
     if not isinstance(counties, dict):
         raise ValueError("invalid stored county directory")
@@ -222,11 +226,16 @@ class CountyDirectoryStore:
             return CountySave(revision, publication_revision)
 
     def publication_status(self, county: dict) -> PublicationStatus:
+        return self.publication_snapshot(county)[1]
+
+    def publication_snapshot(self, county: dict) -> tuple[PrivateCounty, PublicationStatus]:
+        """Return the exact private draft used to assess public publication."""
         with TemporaryDirectory() as scratch:
             path = Path(scratch) / "county.json"
             record, _ = self._read_private(_private_key(county), path)
             directory, _ = _read_directory(self._public, path)
-            return _publication_status(record, directory.get(county["fips"]))
+            private = PrivateCounty(record["revision"], record["draft"])
+            return private, _publication_status(record, directory.get(county["fips"]))
 
     def publish(self, county: dict) -> PublicationStatus:
         key = _private_key(county)

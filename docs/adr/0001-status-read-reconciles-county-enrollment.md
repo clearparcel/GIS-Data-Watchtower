@@ -1,6 +1,6 @@
 # 0001. The editor's publication-status read may reconcile county enrollment
 
-- Status: Accepted
+- Status: Superseded in v0.7.3 by [ADR 0002](0002-explicit-county-recovery.md)
 - Date: 2026-11-18
 - Decided by: the project owner
 - Context: Codex follow-up review of v0.5.5 (finding F16, original finding 31)

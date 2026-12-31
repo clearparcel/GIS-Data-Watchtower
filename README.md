@@ -8,7 +8,7 @@
 
 **[Explore the live public dashboard](https://gis-watchtower.clear-parcel.com/)** · **[User guide](docs/user-guide.md)** · **[Documentation index](docs/README.md)**
 
-**Source version: v0.7.2.** Deployed December 30, 2026 across the public dashboard, internal dashboard, county editor, attachment scanner, regular cloud worker, public publisher and weekly digest. See the [v0.7.2 release record](docs/release-v0.7.2.md).
+**Source version: v0.7.3.** The [maintenance candidate](docs/release-v0.7.3.md) makes county status reads safe and reports directory refresh failures. The deployed release remains [v0.7.2](docs/release-v0.7.2.md).
 The release includes [public destination validation](docs/county-source-monitoring.md#public-destination-checks-v051)
 for editor-enrolled source checks and the [repository review corrections](docs/review-remediation-v0.5.1.md).
 The [internal UI guide](docs/internal-dashboard-ui.md) describes attention lists, saved changes, reading-safe updates, terms filters and scoped downloads.

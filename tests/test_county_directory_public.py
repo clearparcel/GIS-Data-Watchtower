@@ -15,6 +15,7 @@ from clearparcel.datawatch.county_directory_store import CountyDirectoryStore, r
 from clearparcel.datawatch.county_profiles import county_identities
 from clearparcel.datawatch.public_dashboard import _PublicStateCache
 from clearparcel.datawatch.storage import LocalStorage
+from tests.county_storage_fixtures import seed_county_objects
 from clearparcel.datawatch import public_dashboard
 
 
@@ -23,6 +24,7 @@ class CountyDirectoryPublicTests(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         county = county_identities()["aitkin"]
         public = LocalStorage(root / "public")
+        seed_county_objects(public=public.root)
         store = CountyDirectoryStore(LocalStorage(root / "private"), public)
         self.enterContext(patch.dict("os.environ", {"WATCHTOWER_PUBLIC_WORKDIR": str(root / "cache"),
                                                    "WATCHTOWER_STORAGE": "local"}))
@@ -122,6 +124,17 @@ class CountyDirectoryPublicTests(unittest.TestCase):
                 self.assertIn(label, sheet)
                 self.assertIn("County-direct access (packaged research)", sheet)
         self.assertEqual(cache.view(), original_view, "Directory composition must not mutate the monitoring cache")
+        directory = public.root / "county-directory/v1/directory.json"
+        saved = directory.read_bytes()
+        directory.unlink()
+        code, health = get("/healthz")
+        self.assertEqual(code, 503)
+        self.assertEqual(json.loads(health)["directory_status"], "unavailable")
+        self.assertEqual(get("/county?slug=aitkin")[0], 503)
+        directory.write_bytes(saved)
+        with patch.object(public_dashboard.time, "monotonic", return_value=cache._directory_read_at + 6):
+            self.assertEqual(get("/county?slug=aitkin")[0], 200)
+            self.assertFalse(cache.directory_failed)
 
     def test_mngeo_only_access_does_not_claim_direct_rest_or_change_research(self):
         from clearparcel.datawatch.county_directory import project_public_county
@@ -136,6 +149,7 @@ class CountyDirectoryPublicTests(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         county = county_identities()["aitkin"]
         public = LocalStorage(root / "public")
+        seed_county_objects(public=public.root)
         store = CountyDirectoryStore(LocalStorage(root / "private"), public)
         self.enterContext(patch.dict("os.environ", {"WATCHTOWER_PUBLIC_WORKDIR": str(root / "cache"),
                                                    "WATCHTOWER_STORAGE": "local"}))

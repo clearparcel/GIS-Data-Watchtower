@@ -4,6 +4,10 @@ The hosted editor runs as a separate Cloud Run service. The existing hosted
 private dashboard keeps its read-only command and identity. The county editor
 receives neither monitoring credentials nor the provider registry.
 
+Verify [both shared objects](county-directory-contract.md#shared-storage)
+before testing saves. On a pending county, verify that opening the editor
+and waiting causes no writes. Exercise retries only on synthetic staging data.
+
 ## Candidate images
 
 Build the application from the exact candidate commit with

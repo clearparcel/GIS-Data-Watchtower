@@ -115,6 +115,69 @@ assert.ok(!JSON.stringify(rows).includes('PRIVATE_PERMISSION'));
 assert.match(vm.runInContext("resultLabel({status:'published',monitoring_status:'pending'})",sandbox),/check setup is pending/);
 ''')
 
+    def test_manual_retry_warns_when_a_newer_revision_was_published(self):
+        self.run_ui(r'''
+nodes.set('#conflict',node());
+for (const edited of [false,true]) {
+  vm.runInContext("publicationState({status:'pending'}); dirty="+edited,sandbox);
+  if (edited) vm.runInContext("draft.policy.text='My unsaved change'",sandbox);
+  const before=vm.runInContext('JSON.stringify({draft,baseline,revision,dirty})',sandbox);
+  const start=calls.length;
+  saveResult={status:'published',revision:2,monitoring_status:'current'};
+  await nodes.get('#retry').handlers.click();
+  assert.deepEqual(calls.slice(start),[{method:'POST',path:'/api/counties/invented/publication',payload:{}}]);
+  assert.equal(vm.runInContext('JSON.stringify({draft,baseline,revision,dirty})',sandbox),before);
+  for (const key of ['#status','#save-status']) {
+    const message=nodes.get(key).textContent;
+    assert.match(message,/county changed/i);
+    assert.doesNotMatch(message,/Published \(no unsaved changes\)/);
+    assert.match(message,edited ? /unsaved edits/i : /reopen/i);
+  }
+  assert.equal(nodes.get('#retry').hidden,true);
+  assert.equal(nodes.get('#apply').disabled,!edited);
+  assert.equal(nodes.get('#discard').disabled,!edited);
+  if (edited) assert.ok(nodes.get('#conflict').children.length);
+}
+''')
+
+    def test_manual_retry_with_unverified_revision_keeps_monitoring_recovery(self):
+        self.run_ui(r'''
+vm.runInContext("dirty=false; publicationState({status:'pending'})",sandbox);
+saveResult={status:'published',monitoring_status:'pending'};
+await nodes.get('#retry').handlers.click();
+assert.match(nodes.get('#status').textContent,/verify the version shown/);
+assert.doesNotMatch(nodes.get('#save-status').textContent,/no unsaved changes/);
+assert.equal(nodes.get('#retry').hidden,false);
+assert.equal(nodes.get('#retry').textContent,'Retry updates');
+''')
+
+    def test_private_only_save_keeps_earlier_publication_action_until_confirmed(self):
+        self.run_ui(r'''
+saveResult={status:'saved_private',revision:2,monitoring_status:'current',publication_status:'pending'};
+await submit();
+assert.equal(nodes.get('#retry').hidden,false);
+assert.equal(nodes.get('#retry').textContent,'Retry publication');
+assert.match(nodes.get('#save-status').textContent,/earlier publication is still pending/);
+assert.equal(calls.filter(c=>c.method==='POST').length,1);
+saveResult={status:'published',monitoring_status:'current'};
+await nodes.get('#retry').handlers.click();
+assert.equal(nodes.get('#retry').hidden,true);
+assert.equal(calls.filter(c=>c.method==='POST').length,2);
+''')
+
+    def test_incomplete_save_explains_recovery_without_offering_a_monitoring_retry(self):
+        self.run_ui(r'''
+saveResult={status:'published',revision:2,monitoring_status:'save_required'};
+await submit();
+assert.equal(nodes.get('#retry').hidden,true);
+assert.match(nodes.get('#save-status').textContent,/Retry save/);
+assert.match(nodes.get('#save-status').textContent,/resubmit/);
+assert.doesNotMatch(nodes.get('#save-status').textContent,/Retry updates/);
+vm.runInContext("publicationState({status:'pending',monitoring_status:'save_required'})",sandbox);
+assert.equal(nodes.get('#retry').hidden,false);
+assert.equal(nodes.get('#retry').textContent,'Retry publication');
+''')
+
     def test_private_enrollment_save_exposes_pending_setup_retry(self):
         self.run_ui(r'''
 saveResult={status:'saved_private',revision:2,monitoring_status:'pending'};await submit();

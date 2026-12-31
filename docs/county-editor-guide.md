@@ -55,8 +55,20 @@ A confirmed save remains confirmed even if refreshing the county list fails.
 Use **Refresh county list** to repair that separate read. An unconfirmed save
 keeps the exact request and locks its fields; **Retry save** resends it. A saved
 record with pending public publication shows **Retry publication** separately.
-Private-only saves never claim a new public publication. **View public page**
-opens the public county page in a separate tab.
+Use **Retry updates** for pending regular checks. Both retry actions use the
+last saved record. Opening a county only reads its status. If status is
+unavailable, check storage health and reopen the county after recovery.
+Private-only saves preserve any earlier publication retry. **View public
+page** opens the public county page in a separate tab.
+
+If a save may be incomplete, let other active saves finish. Use **Retry save**
+if the original request is still available. Otherwise reopen the county,
+compare the saved record with your intended changes and resubmit them.
+**Retry publication** alone cannot finish an interrupted private save.
+If the county changes during loading or a manual retry, reopen it to see the
+latest saved record. A retry can publish a newer save while your form still
+shows the earlier revision. If you have unsaved edits, compare them with
+the latest saved record before reloading.
 
 If another editor changed the record, the local draft stays in the form.
 Compare it with the latest saved values. **Download my edits (private text)**

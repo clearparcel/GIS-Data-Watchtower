@@ -66,13 +66,20 @@ registry, save revisions, bounded adapters and worker access contract.
 - The save validates the public projection before the conditional private
   write. The same object holds the draft, receipt, and durable desired public
   revision and fingerprint. A private-only change advances only the private
-  revision and preserves any pending public intent.
+  revision and preserves any pending public intent. The editor returns
+  `saved_private` with a separate `publication_status` so an earlier pending
+  target stays visible even if reading the public object fails.
 - The editor supplies a `before_save` hook after validation, replay and revision
   checks, before the private compare-and-swap. This hook prepares only monitoring
   removals; failure prevents the new private revision. Additions synchronize
   after the durable save. Retried receipts skip the hook and reconcile the latest
   saved draft instead. A conflicting save can conservatively pause a changed
   check until the winning saved revision reconciles the registry.
+  Preparations for the same pending revision can only reduce the retained
+  set. When a prior enrollment could still arrive, even an empty set must
+  carry the proposed revision to block older writes. A pending revision
+  ahead of the private record reports `save_required`. Only finishing or
+  resubmitting the intended save can resolve it.
 - Store each private county record separately. The sanitized public directory
   uses a separate object from both private storage and the routine monitoring
   aggregate. Each public county entry adds a public revision and publication
@@ -90,8 +97,10 @@ registry, save revisions, bounded adapters and worker access contract.
   public revision to distinguish a confirmed save from a superseded one.
   A publisher or operator can call `publish` again after an interrupted save
   or readback. The store retains the desired revision and derives pending
-  status from the public object. The local editor attempts a retry after a
-  pending response and exposes an authenticated Retry publication control.
+  status from the public object. The editor offers an explicit authenticated
+  retry for pending publication or enrollment. A status GET compares both
+  against one private revision. If it changes during the read, the server
+  reads again once and returns 503 on continued contention. It never writes.
   The offline store has no background worker.
 - Compose the public profile and PDF with one confirmed directory revision
   and one identified public monitoring/research snapshot. Key PDF caching
@@ -115,6 +124,20 @@ production scanner and an attachment retention policy remain release
 requirements. Correspondence times are validated in America/Chicago and
 stored with their UTC offset. Recording an event never sends mail.
 
+## Shared storage
+
+Before the first save in a **new, empty environment**, provision
+`county-directory/v1/directory.json` in the public directory root and
+`county-directory/v1/monitoring/sources.json` in the private root. Each
+starts with `{"schema_version":1,"counties":{}}`. Use create-only writes
+(`ifGenerationMatch=0` in cloud storage). Existing installations need no
+migration when both objects are valid.
+
+If either object disappears from an established environment, stop edits and
+recover the complete object from a verified version. Reconcile later changes,
+including disabled checks and pending removals, before resuming worker access
+or retrying saved updates. Never seed an empty replacement to clear an error.
+
 ## Local synthetic preview
 
 Install the optional PDF renderer and prepare a new local fixture directory.
@@ -123,6 +146,17 @@ Use synthetic edits and test PDFs for the preview.
 ```powershell
 python -m pip install --constraint constraints.txt -e '.[pdf]'
 python scripts/prepare_cloud_development.py --output datawatch/county-preview/fixture
+@'
+from pathlib import Path
+root = Path("datawatch/county-preview")
+for folder in ("private", "directory"):
+    (root / folder).mkdir()
+for key in ("private/county-directory/v1/monitoring/sources.json", "directory/county-directory/v1/directory.json"):
+    path = root / key
+    path.parent.mkdir(parents=True)
+    with path.open("x", encoding="utf-8") as stream:
+        stream.write('{"schema_version":1,"counties":{}}')
+'@ | python -
 ```
 
 Set `CLEARPARCEL_WATCHTOWER_DASHBOARD_PASSWORD` for the editor process and

@@ -18,6 +18,12 @@ from clearparcel.datawatch.county_scanner import ClamdScanner
 from clearparcel.datawatch.county_scanner_service import RunScannerClient, create_scanner_server, wait_for_scanner, serve_county_scanner
 from clearparcel.datawatch.storage import LocalStorage
 
+# The container smoke test mounts the test directory directly on sys.path.
+if __package__:
+    from .county_storage_fixtures import seed_county_objects
+else:
+    from county_storage_fixtures import seed_county_objects
+
 
 ORIGIN = "https://admin-staging.example.org"
 AUDIENCE = "/projects/123/locations/us-central1/services/county-admin-staging"
@@ -46,6 +52,7 @@ class HostedAuthTests(unittest.TestCase):
     def test_hosted_http_requires_assertion_and_exact_https_origin(self):
         with tempfile.TemporaryDirectory() as scratch:
             root = Path(scratch)
+            seed_county_objects(private=root / "private", public=root / "public")
             store = CountyDirectoryStore(LocalStorage(root / "private"), LocalStorage(root / "public"))
             auth = self.auth(lambda *_: {"iss": ISSUER, "sub": "editor-sub"})
             with create_county_admin_server(store, port=0, hosted_auth=auth) as server:
