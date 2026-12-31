@@ -1,6 +1,6 @@
 # 0002. Require an explicit action to reconcile a saved county
 
-- Status: Accepted for the v0.7.3 candidate
+- Status: Accepted in v0.7.3
 - Date: 2026-12-30
 - Supersedes [ADR 0001](0001-status-read-reconciles-county-enrollment.md)
 

@@ -1,7 +1,9 @@
-# v0.7.3 maintenance candidate
+# v0.7.3 maintenance release
 
-Prepared December 30, 2026. [v0.7.2](release-v0.7.2.md) remains deployed.
-This candidate requires separate merge and deployment approval.
+Deployed December 30, 2026. [PR #322](https://github.com/clearparcel/GIS-Data-Watchtower/pull/322)
+merged as `e23aee9665d611432e92502298a00de459a2fd7e`.
+The [GitHub release](https://github.com/clearparcel/GIS-Data-Watchtower/releases/tag/v0.7.3)
+uses that commit and supersedes [v0.7.2](release-v0.7.2.md).
 
 ## County Editor
 
@@ -45,3 +47,38 @@ before rollout. A missing registry can block a save before the private write.
 If publication fails after a private save, recover the complete directory
 and retry the saved update. No schema, provider cadence or schedule change
 is required.
+
+## Deployment verification
+
+[Main CI](https://github.com/clearparcel/GIS-Data-Watchtower/actions/runs/52870414056)
+passed. The version preflight confirmed the change from v0.7.2 to v0.7.3.
+All 80 isolated county and dashboard tests passed inside the production image.
+The shared storage check passed.
+
+All four services received 100% of traffic on their new revisions. The public
+dashboard reported an available directory. The signed-in private dashboard
+and editor displayed the expected build. Aitkin showed a published record
+with Save and Discard disabled. These checks left saved data unchanged.
+
+The three scheduled job definitions use the same application image. No job
+was started manually. The first scheduled publisher run on v0.7.3 succeeded
+and the public dashboard refreshed. The Roseau provider check failure predates
+this release. The daily worker and weekly digest await their regular runs.
+
+## Container security review (December 30, 2026)
+
+The production image scan reported two Critical and nine High advisories
+for operating system packages. All 11 also appeared in the v0.7.2 scan.
+
+An independent review confirmed that both Critical advisories affected
+the same Perl module, which was absent from the deployed image. Other findings
+involved absent components, features outside Watchtower's normal use,
+or libraries that require continued monitoring. The static review found
+no confirmed exploitable path through Watchtower. It did not include
+runtime exploit testing.
+
+At the time of review, the scanner listed no fixes for these 11 findings
+in the image's supported Debian release. Watchtower retained the packages
+needed for compatibility. Routine maintenance will include checking for
+supported updates and reassessing findings as fixes become available or
+application usage changes.
