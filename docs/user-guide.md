@@ -158,4 +158,4 @@ Yes. Use the [public-data correction or bug forms](https://github.com/clearparce
 
 For the distinction between current opt-in decisions and the published parcel
 compilation, see [county participation monitoring](county-participation.md).
-The participation adapter is deployed in v0.7.2 but remains dormant until separately enrolled.
+The participation adapter is deployed in v0.7.3 but remains dormant until separately enrolled.

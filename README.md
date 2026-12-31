@@ -8,7 +8,7 @@
 
 **[Explore the live public dashboard](https://gis-watchtower.clear-parcel.com/)** · **[User guide](docs/user-guide.md)** · **[Documentation index](docs/README.md)**
 
-**Source version: v0.7.3.** The [maintenance candidate](docs/release-v0.7.3.md) makes county status reads safe and reports directory refresh failures. The deployed release remains [v0.7.2](docs/release-v0.7.2.md).
+**Source version: v0.7.3.** The [deployed release](docs/release-v0.7.3.md) makes County Editor status checks read-only. The editor preserves unsaved edits during recovery, and the private dashboard reports directory refresh failures.
 The release includes [public destination validation](docs/county-source-monitoring.md#public-destination-checks-v051)
 for editor-enrolled source checks and the [repository review corrections](docs/review-remediation-v0.5.1.md).
 The [internal UI guide](docs/internal-dashboard-ui.md) describes attention lists, saved changes, reading-safe updates, terms filters and scoped downloads.
@@ -44,9 +44,7 @@ reviewed direct links to bounded regular checks and their public results.
 
 ## Current participation versus publication
 
-The live public dashboard displays **v0.7.2** following the December 30, 2026
-UI, private-parity, and CI hardening rollout (building on the v0.7.1 security
-maintenance release and December 8, 2026 v0.7.0 release).
+The live public dashboard displays **v0.7.3**, deployed December 30, 2026.
 The MnGeo participation adapter is deployed but dormant: it has not been
 enrolled, and the public participation observation remains unavailable.
 See [STATUS.md](STATUS.md) for live acceptance and scheduled execution evidence.
