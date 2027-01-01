@@ -1,6 +1,6 @@
 # Resolved 2026-12-30 for the Watchtower runtime.
 # Refresh deliberately when dependencies are upgraded; CI installs through this file.
-google-cloud-storage==3.17.3
+google-cloud-storage==3.18.2
 google-api-core==2.44.0
 google-auth==2.63.3
 google-cloud-core==2.8.0
